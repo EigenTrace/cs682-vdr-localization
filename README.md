@@ -68,7 +68,7 @@ and review each other's pull requests. Full task lists with checkboxes: **[docs/
 |---|---|---|---|
 | **A** — Linfeng Lyu  | Data, evaluation, integration | `vdrloc/data`, `vdrloc/eval`, CI, `results/summary` | data stats, metric + significance tables, report editing |
 | **B** | Text baselines and fusion (RQ2) | `retrieval/bm25.py`, `dense_text.py`, `fusion.py`, OCR baseline | BM25, BGE-M3, RRF runs; per-type failure analysis |
-| **C** | Visual retrieval at scale (+ fine-tune stretch) | `retrieval/late_interaction.py`, `colpali.py`, `cache.py`, `vdrloc/train` | ColSmol / ColQwen2.5 / ColPali runs and embedding cache; V3 sanity check; cost numbers |
+| **C** - Parthav Elangovan | Visual retrieval at scale (+ fine-tune stretch) | `retrieval/late_interaction.py`, `colpali.py`, `cache.py`, `vdrloc/train` | ColSmol / ColQwen2.5 / ColPali runs and embedding cache; V3 sanity check; cost numbers |
 | **D** | Localization (RQ1) | `vdrloc/localization`, `vdrloc/viz` | heatmap methods, Dice / pointing results, overlays, failure taxonomy |
 | **E** | Zoom-in reranking (RQ3) | `vdrloc/rerank` | tuning on the dev corpus, controls, results on held-out corpora |
 
