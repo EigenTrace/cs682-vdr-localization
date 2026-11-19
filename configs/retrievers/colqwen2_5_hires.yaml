@@ -1,0 +1,11 @@
+# Same model, pages encoded at ~2x the visual tokens. Used only as the "full page" control for the
+# zoom-in experiment (vdrloc zoom --mode full --crop-retriever configs/retrievers/colqwen2_5_hires.yaml).
+name: colqwen2_5_hires
+type: late_interaction
+family: colqwen2_5
+checkpoint: vidore/colqwen2.5-v0.2
+dtype: auto
+device: auto
+max_num_visual_tokens: 1536
+encode_batch: 2
+page_batch: 128

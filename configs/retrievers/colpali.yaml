@@ -1,0 +1,9 @@
+# Fixed 32 x 32 grid (page squashed to 448x448): the easiest grid to map onto the page.
+name: colpali
+type: late_interaction
+family: colpali
+checkpoint: vidore/colpali-v1.3
+dtype: auto
+device: auto
+encode_batch: 4
+page_batch: 256

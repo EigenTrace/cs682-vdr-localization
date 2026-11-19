@@ -1,0 +1,6 @@
+# Simple baseline: BM25 over the page markdown that ships with ViDoRe V3. CPU only, ~seconds.
+name: bm25
+type: bm25
+k1: 1.5
+b: 0.75
+stopwords: en

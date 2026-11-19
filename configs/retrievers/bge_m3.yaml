@@ -1,0 +1,6 @@
+# Dense text baseline: BGE-M3 (568M params) over page markdown. ~5 min per core corpus on an L4.
+name: bge_m3
+type: dense_text
+model: BAAI/bge-m3
+batch_size: 16
+max_length: 1024   # tokens of page text kept; raise to 2048 if pages get truncated

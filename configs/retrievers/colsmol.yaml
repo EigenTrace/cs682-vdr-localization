@@ -1,0 +1,10 @@
+# Small model (256M). Runs on the free T4 and even on CPU (slowly): use it to develop and debug.
+# 4x4 tiles of 8x8 tokens = 32 x 32 grid on a 1700x2200 page, plus 64 global-view tokens.
+name: colsmol
+type: late_interaction
+family: colsmol
+checkpoint: vidore/colSmol-256M
+dtype: auto
+device: auto
+encode_batch: 8
+page_batch: 256

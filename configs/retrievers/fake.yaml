@@ -1,0 +1,5 @@
+# Deterministic fake model for the synthetic corpus (tests / vdrloc smoke). Not for real data.
+name: fake
+type: fake
+grid: [16, 12]
+dim: 64

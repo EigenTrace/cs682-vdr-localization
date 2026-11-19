@@ -1,0 +1,51 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.python-version
+
+# ---- Tooling ----
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+
+# ---- Data, caches, model outputs: NEVER commit these ----
+# Everything big lives in $VDRLOC_HOME (default ./workspace, on Colab a Google Drive folder).
+/workspace/
+/data/
+/hf_cache/
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.npy
+*.npz
+*.parquet
+*.arrow
+/wandb/
+/checkpoints/
+/models/
+
+# Results: only small summary tables in results/summary/ are committed.
+results/*
+!results/README.md
+!results/summary/
+results/summary/*
+!results/summary/.gitkeep
+!results/summary/*.csv
+!results/summary/*.json
+!results/summary/*.md
+
+# Secrets
+.env
+*.token

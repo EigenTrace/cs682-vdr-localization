@@ -1,0 +1,75 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vdrloc"
+version = "0.1.0"
+description = "Do visual document retrievers know where the answer is? Evidence localization and zoom-in reranking on ViDoRe V3 (UMass COMPSCI 682 final project)."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.24",
+  "torch>=2.1",
+  "pillow>=10.0",
+  "pyyaml>=6.0",
+  "tqdm>=4.66",
+  "datasets>=3.0",
+  "huggingface_hub>=0.24",
+  "bm25s>=0.2.10",
+  "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+# Real retrievers (ColPali / ColQwen2.5 / ColSmol, BGE-M3) and LoRA training. Needed on Colab, not for unit tests.
+models = [
+  "colpali-engine>=0.3.18,<0.4",
+  "transformers>=4.50",
+  "sentence-transformers>=3.0",
+  "peft>=0.14",
+  "accelerate>=1.0",
+]
+# OCR word boxes for the BM25 word-highlight localization baseline (also needs the tesseract binary).
+ocr = ["pytesseract>=0.3.10"]
+dev = [
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "ruff==0.17.6",  # same version as .pre-commit-config.yaml, so hooks and CI agree
+  "pre-commit>=3.7",
+  "nbformat>=5.10",
+  "ranx>=0.3.20",
+]
+
+[project.scripts]
+vdrloc = "vdrloc.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Fast, offline tests run by default. Opt in with: pytest -m network  /  pytest -m gpu  /  pytest -m slow
+addopts = "-ra --strict-markers -m 'not slow and not network and not gpu'"
+markers = [
+  "slow: takes more than ~10 seconds",
+  "network: downloads data or models from the Hugging Face Hub",
+  "gpu: needs a CUDA GPU",
+]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "NPY"]
+ignore = ["E501", "B905", "SIM108"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["vdrloc"]
+
+[tool.coverage.run]
+source = ["vdrloc"]
+omit = ["src/vdrloc/train/*", "src/vdrloc/cli.py"]

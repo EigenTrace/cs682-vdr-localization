@@ -1,0 +1,89 @@
+# Running on Google Colab
+
+Real models need a GPU; we use Colab. Development and unit tests run on any laptop CPU.
+
+## Which runtime
+
+| Runtime | Memory | bf16 | Use it for |
+|---|---|---|---|
+| **L4** (Colab Pro) | 24 GB (≈22.5 usable) | yes | ColQwen2.5, ColPali, BGE-M3, zoom-in: the default |
+| A100 (Colab Pro, when available) | 40/80 GB | yes | same, faster; bigger `encode_batch` |
+| T4 (free) | 16 GB | **no** | ColSmol, BM25, BGE-M3, analysis. 3B models run in fp16 and may be unstable |
+
+Runtime → Change runtime type → L4. Check with `!nvidia-smi`. Rates recorded in March 2026: L4
+≈1.7 compute units/hour; $10 buys 100 units (≈58 L4-hours). The whole project needs roughly
+10–20 L4-hours; Member C posts measured numbers in [DECISIONS.md](DECISIONS.md).
+
+## The shared workspace on Google Drive
+
+Encoding pages is the expensive step, so it happens **once** and everyone reuses the results.
+
+1. Member C creates a Drive folder `cs682-vdr` and shares it with the team (Editor).
+2. Everyone else: in Drive, open *Shared with me* → right-click `cs682-vdr` → **Organize → Add
+   shortcut** → *My Drive*. Now the same path works for all of us:
+   `/content/drive/MyDrive/cs682-vdr/workspace`.
+3. Ownership: only the area owner writes into a folder (C writes `embeddings/`; each person writes
+   `results/<corpus>/<their systems>`). Two sessions writing the same cache at once can corrupt the
+   manifest.
+
+## Setup cells (also in `notebooks/00_colab_quickstart.ipynb`)
+
+**1. A GitHub token, once.** The repo is private, so Colab needs a token to clone:
+GitHub → Settings → Developer settings → **Fine-grained tokens** → Generate. Repository access:
+*Only select repositories* → `cs682-vdr-localization`; Permissions → *Contents: Read and write*.
+In Colab, click the key icon (Secrets) → add `GITHUB_TOKEN` with the token, enable notebook access.
+Never paste a token into a cell or commit it.
+
+**2. Every session:**
+
+```python
+from google.colab import drive, userdata
+import os
+
+drive.mount("/content/drive")
+os.environ["VDRLOC_HOME"] = "/content/drive/MyDrive/cs682-vdr/workspace"  # shared, persistent
+os.environ["GH_TOKEN"] = userdata.get("GITHUB_TOKEN")
+# Optional: os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
+```
+
+```bash
+%%bash
+if [ ! -d /content/repo ]; then
+  git clone -q https://x-access-token:${GH_TOKEN}@github.com/EigenTrace/cs682-vdr-localization.git /content/repo
+fi
+cd /content/repo && git pull -q --rebase
+pip install -q -e ".[models]"
+vdrloc smoke
+```
+
+To run someone's branch: `cd /content/repo && git fetch origin && git switch c/colqwen-runs`.
+
+**Hugging Face cache.** By default datasets and model weights download to the Colab disk each
+session (fast; about 2–4 minutes for ColQwen2.5 plus a corpus). Putting `HF_HOME` on Drive avoids
+re-downloading but makes reads slower; prefer the default unless downloads become a problem.
+
+## Disconnects and long jobs
+
+- Page embeddings are written in shards of 256 pages. If the runtime dies, run **the same command
+  again**: finished shards are skipped.
+- Keep the browser tab open; Colab disconnects idle sessions. For long encodes, run one corpus per
+  command so each finishes in under an hour.
+- Out of GPU memory? Lower `encode_batch` (`--set encode_batch=2`) or `page_batch` for scoring.
+- Out of RAM when loading embeddings? Load one corpus at a time (the CLI already does).
+
+## Committing from Colab
+
+It is simpler to edit code locally, push, and `git pull` in Colab. If you must commit from Colab:
+
+```bash
+%%bash
+cd /content/repo
+git config user.name "Your Name" && git config user.email "you@example.com"
+git switch -c e/zoom-grid            # never commit to main
+git add configs/ results/summary/
+git commit -m "exp(rerank): zoom grid on dev"
+git push -u origin e/zoom-grid
+```
+
+Then open the pull request on GitHub. Notebooks: save them under `notebooks/<letter>-<topic>.ipynb`
+and clear outputs before committing (the pre-commit hook strips them when you commit locally).

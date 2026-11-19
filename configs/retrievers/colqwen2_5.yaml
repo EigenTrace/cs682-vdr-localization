@@ -1,0 +1,10 @@
+# Main model. ~744 patch tokens on a 1700x2200 page (31 x 24 grid). Use an L4/A100 (bf16).
+name: colqwen2_5
+type: late_interaction
+family: colqwen2_5
+checkpoint: vidore/colqwen2.5-v0.2
+dtype: auto            # bf16 on L4/A100, fp16 on T4 (may be unstable), fp32 on CPU
+device: auto
+max_num_visual_tokens: null   # null = checkpoint default (768)
+encode_batch: 4        # pages per forward pass; lower if CUDA runs out of memory
+page_batch: 256        # pages per MaxSim chunk when scoring

@@ -1,0 +1,26 @@
+# LoRA fine-tune of ColSmol-256M (stretch goal, Member C). Start with max_steps: 5 to test the wiring.
+family: colsmol
+checkpoint: vidore/colSmol-256M
+dataset: vidore/colpali_train_set
+max_train_examples: 4000     # streamed; raise once the wiring works
+max_eval_examples: 200
+init_from: released_adapter  # or new_adapter (fresh LoRA on the -base model, an ablation)
+output_dir: /content/drive/MyDrive/cs682-vdr/workspace/models/colsmol-lora   # adapter + processor
+temperature: 0.02
+seed: 0
+dry_run: false              # true = build model, data and adapter, then stop (a cheap wiring check)
+lora:
+  r: 32
+  alpha: 32
+  dropout: 0.1
+training:
+  batch_size: 4              # per step; L4 24 GB. Lower to 2 if CUDA runs out of memory
+  grad_accum: 8              # optimizer batch 32; in-batch negatives still come from the 4 pages per step
+  learning_rate: 5.0e-5
+  epochs: 1
+  max_steps: 5               # -1 = run full epochs
+  warmup_steps: 20
+  eval_steps: 100
+  save_steps: 200
+  logging_steps: 10
+  gradient_checkpointing: true

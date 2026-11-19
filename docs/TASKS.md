@@ -1,0 +1,137 @@
+# Tasks by team member
+
+Five owners, one area each. Every task names its deliverable (what goes in the report) and what it
+depends on. Tick boxes in pull requests as you go. Dates are the checkpoints from the
+[README timeline](../README.md#timeline-today-nov-19--final-report-due-dec-15).
+
+Names are placeholders until each member fills in the README team table.
+
+## Everyone, by Sun Nov 22
+
+- [ ] Accept the GitHub invite; clone; `make install`; `vdrloc smoke` passes locally.
+- [ ] Open the Colab quickstart notebook on an L4 runtime; smoke test passes there too.
+- [ ] Add your name and GitHub handle to the README team table (your first PR; practice the workflow).
+- [ ] Read the proposal and [docs/DATA.md](DATA.md).
+
+---
+
+## Member A: data, evaluation, integration (suggested: Linfeng Lyu)
+
+Code: `src/vdrloc/data/`, `src/vdrloc/eval/`, `.github/workflows/ci.yml`, `results/summary/`
+
+**Week 1 (by Nov 25)**
+- [ ] Run `vdrloc stats --corpora all`; put the table in `results/summary/data_stats.md` (feeds the report's Data section).
+- [ ] Spot-check 20 qrels by eye: do the boxes sit on the evidence? (`vdrloc overlay ... --method max` or plot boxes only.) Log anything odd in `docs/DECISIONS.md`.
+- [ ] Verify the corpora registry against the Hub for all 8 corpora (`pytest -m network`, plus loading each once).
+- [ ] Set up branch protection for `main` (see CONTRIBUTING) and create GitHub issues from this file.
+
+**Week 2 (by Dec 2)**
+- [ ] `vdrloc compare` tables for every system vs. BM25 on each core corpus (paired randomization test, 95% CI).
+- [ ] `vdrloc summarize --corpora core` → `results/summary/retrieval.csv`, `localization.csv`; keep them current.
+- [ ] Main results table (systems × corpora, nDCG@10 with significance markers) for slides and report.
+
+**Through Dec 15**
+- [ ] Integrate everyone's figures and tables; own the report skeleton (LaTeX template) and final edit.
+- [ ] Review PRs that touch `data/` or `eval/`.
+
+Depends on: nothing (start immediately). Others depend on A's loader and metrics, which already work.
+
+---
+
+## Member B: text baselines and fusion (RQ2)
+
+Code: `retrieval/bm25.py`, `retrieval/dense_text.py`, `retrieval/fusion.py`, `localization/baselines.py` (OCR)
+
+**Week 1**
+- [ ] BM25 on all core corpora (CPU): `vdrloc retrieve --corpora core --retriever configs/retrievers/bm25.yaml`.
+- [ ] BGE-M3 on core (GPU): `--retriever configs/retrievers/bge_m3.yaml`. Check truncation: how many pages exceed `max_length` tokens? Try 2048 if many do.
+- [ ] Check empty-markdown pages: how many, and which content types? (They are invisible to text retrievers, an RQ2 talking point.)
+
+**Week 2**
+- [ ] RRF of best text run + best visual run: `vdrloc fuse --corpora core --systems bge_m3 colqwen2_5` (and with BM25).
+- [ ] RQ2 analysis: nDCG@10 by content type and query type for text vs. visual vs. fused (`metrics.json` → `ndcg@10_by_content_type`). Which types does fusion fix?
+- [ ] OCR word-match localization baseline for D: install Tesseract on Colab, run `vdrloc localize ... --baselines center random ocr` on `dev`.
+
+**Presentation / report**
+- [ ] RQ2 figure: grouped bars of nDCG@10 per content type (text / visual / fused).
+- [ ] 10 qualitative examples where text and visual retrievers disagree.
+
+Depends on: C's visual runs for fusion (Week 2).
+
+---
+
+## Member C: visual retrieval at scale (+ fine-tune stretch)
+
+Code: `retrieval/late_interaction.py`, `retrieval/colpali.py`, `retrieval/cache.py`, `src/vdrloc/train/`
+
+**Week 1**
+- [ ] Create the shared Drive folder `cs682-vdr/workspace` and share it with the team (see [COLAB.md](COLAB.md)). You are the only writer of `embeddings/`.
+- [ ] Time 100 pages of ColQwen2.5 on an L4 (`vdrloc retrieve --corpora dev ... --max-queries 5` and watch the progress bar); post pages/second and GB/page in DECISIONS.md.
+- [ ] ColSmol and ColQwen2.5 on `dev`. Sanity check against ViDoRe V3 Table 1: ColQwen2.5 on Computer Science reported 72.3 nDCG@10 (that table may average languages; within a few points is fine).
+
+**Week 2**
+- [ ] ColQwen2.5, ColSmol, ColPali on all core corpora. Record index time, embedding MB per page, query latency (all in `metrics.json`).
+- [ ] Hand embeddings to D and E (they only read them).
+
+**Stretch (only if the Week 2 checkpoint is met)**
+- [ ] `vdrloc train-lora --config configs/train/colsmol_lora.yaml` with `max_steps: 5` first; then a real run (start with ~4K examples).
+- [ ] Evaluate the adapter with a retriever config pointing `checkpoint:` at the output folder: retrieval *and* RQ1 metrics, before vs. after.
+
+Depends on: nothing. B, D and E depend on C's embeddings, so start early.
+
+---
+
+## Member D: localization (RQ1)
+
+Code: `src/vdrloc/localization/`, `src/vdrloc/viz/`
+
+**Week 1**
+- [ ] Alignment check on real pages: `vdrloc localize --corpora dev --retriever configs/retrievers/colsmol.yaml --max-pairs 20 --overlays 20`. Hot cells should sit on query words. Do the same for ColQwen2.5 and ColPali (different grids). Post 3 overlays in the team chat.
+- [ ] Compare heatmap methods `argmax`, `argmax_smooth`, `max`, `mean` on `dev`.
+
+**Week 2**
+- [ ] RQ1 on all core corpora for ColQwen2.5, ColPali, ColSmol, with center / random baselines (+ OCR from B).
+- [ ] Break down by content type (Text, Table, Chart, Infographic, Image) using `localization_summary.json`.
+- [ ] Report `spatial_share`: how much of the MaxSim score comes from image patches at all?
+
+**Presentation / report**
+- [ ] Failure taxonomy from ~100 hand-inspected misses (e.g. hits the title instead of the value, hits a legend, hits a repeated header).
+- [ ] RQ1 figure: Dice@oracle and pointing by content type, models vs. baselines, with the V3 reference lines (VLM 0.065–0.089, human 0.602).
+
+Depends on: C's embeddings (can start on `dev` with ColSmol right away).
+
+---
+
+## Member E: zoom-in reranking (RQ3)
+
+Code: `src/vdrloc/rerank/`
+
+**Week 1**
+- [ ] Read `rerank/zoom.py` and run it on the synthetic corpus (`vdrloc smoke`, then the zoom tests).
+- [ ] First real run on `dev` with ColSmol: `vdrloc zoom --corpora dev --retriever configs/retrievers/colsmol.yaml --max-queries 50`.
+- [ ] Measure the cost: extra page encodings per query (= k) and seconds per query.
+
+**Week 2 (tune on `dev` = computer_science ONLY)**
+- [ ] Grid search with ColQwen2.5: `weight` in {0.25, 0.5, 1.0}, `fraction` in {0.05, 0.1, 0.2}, `k` in {5, 10}, both crop strategies. Keep a table in `results/summary/zoom_dev_grid.csv`.
+- [ ] Controls at the chosen setting: `--mode random`, and `--mode full --crop-retriever configs/retrievers/colqwen2_5_hires.yaml`.
+
+**Presentation / report**
+- [ ] Best setting on `core_test` (hr, pharmaceuticals, finance_en) with significance vs. the base run, overall and for Table / Chart pages.
+- [ ] Figure: page, heatmap, chosen crop, and the rank change for 3 examples.
+
+Depends on: C's ColQwen2.5 runs on `dev` (use ColSmol until then); D's attribution code (done).
+
+---
+
+## Shared deliverables
+
+| Deliverable | Owner | Due |
+|---|---|---|
+| Slides (10 min talk) | everyone, A assembles | Dec 3 |
+| Report sections: intro / related work | A | Dec 12 |
+| Data + setup | A, C | Dec 12 |
+| RQ1 | D | Dec 12 |
+| RQ2 | B | Dec 12 |
+| RQ3 | E | Dec 12 |
+| Limitations + conclusion | everyone | Dec 14 |
+| Final proofread + submission | A | Dec 15 |
