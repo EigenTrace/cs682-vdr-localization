@@ -88,6 +88,7 @@ vdrloc localize --corpora dev --retriever configs/retrievers/colsmol.yaml --max-
 vdrloc localize --corpora core --retriever configs/retrievers/colqwen2_5.yaml \
     --methods argmax argmax_smooth max --baselines center random
 vdrloc overlay --corpus computer_science --retriever configs/retrievers/colqwen2_5.yaml --query-id 0 --corpus-id 157
+vdrloc rq1-report --corpora dev --systems colsmol colqwen2_5 colpali
 ```
 
 Metrics per (query, relevant page) pair:
@@ -103,6 +104,16 @@ Metrics per (query, relevant page) pair:
 Reference points from V3: Dice 0.089 (Qwen3-VL-30B boxes), 0.065 (Gemini 3 Pro boxes), 0.602
 (two humans). Only pairs with boxes are scored; only relevant pages need embeddings, so RQ1 can
 start before the whole corpus is encoded.
+
+Run `rq1-report` after the localization commands. It reads saved summaries and creates
+`results/summary/rq1_by_content_type.csv`, a two-panel PNG, and
+`rq1_failure_review.csv` (up to 100 lowest-Dice pairs where argmax misses the box).
+The CSV has blank `failure_type` and `notes` columns for manual annotation. Inspect each pair
+with `vdrloc overlay --corpus ... --retriever ... --query-id ... --corpus-id ...`;
+use categories such as title instead of value, legend, repeated header, nearby evidence,
+or grid alignment issue. Report counts only after reviewing the examples. The V3 reference
+lines in the figure use predicted boxes, so they are context rather than directly comparable
+to our oracle-threshold heatmap Dice.
 
 ## RQ3: zoom-in reranking (Member E)
 
