@@ -1,4 +1,7 @@
-from vdrloc.pipeline import run_retrieval
+import pytest
+
+from vdrloc.paths import embeddings_dir, results_dir
+from vdrloc.pipeline import CORE_PAGES, run_bench, run_retrieval
 from vdrloc.retrieval.cache import EmbeddingCache
 from vdrloc.retrieval.late_interaction import LateInteractionRetriever
 
@@ -44,3 +47,24 @@ def test_metrics_json_records_cost_even_when_fully_cached(corpus):
     assert metrics["pages_encoded_this_run"] == 0
     assert metrics["pages_timed"] == len(corpus.pages)
     assert metrics["embedding_mb_per_page"] > 0 and "query_latency_ms" in metrics
+
+
+def test_bench_times_a_sample_without_touching_runs_or_cache(corpus):
+    result = run_bench(corpus, FAKE, n_pages=3)
+    assert result["pages"] == 3 and result["pages_per_second"] > 0
+    assert result["tokens_per_page"] == 3 + 16 * 12  # prompt tokens + grid
+    assert result["embedding_mb_per_page"] == pytest.approx(
+        (2 * 195 * 64 + 4 * 192) / 2**20, abs=1e-4
+    )
+    out = results_dir("synthetic", "fake")
+    assert [f.name.startswith("bench_cpu") for f in out.iterdir()] == [True]
+    assert not any(embeddings_dir("fake", "synthetic").iterdir())
+
+
+def test_bench_rejects_text_retrievers(corpus):
+    with pytest.raises(ValueError, match="late-interaction"):
+        run_bench(corpus, {"type": "bm25"})
+
+
+def test_core_page_count_matches_the_data_docs():
+    assert CORE_PAGES == 1360 + 1110 + 2313 + 2942

@@ -6,6 +6,7 @@ Examples::
     vdrloc stats --corpora core                              # dataset statistics
     vdrloc retrieve --corpora core --retriever configs/retrievers/bm25.yaml
     vdrloc retrieve --corpora dev --retriever configs/retrievers/colsmol.yaml --set encode_batch=8
+    vdrloc bench --corpora dev --retriever configs/retrievers/colqwen2_5.yaml --pages 100
     vdrloc fuse --corpora core --systems bm25 colqwen2_5
     vdrloc compare --corpora core --baseline bm25 --systems bge_m3 colqwen2_5 rrf_bm25+colqwen2_5
     vdrloc localize --corpora dev --retriever configs/retrievers/colqwen2_5.yaml --overlays 20
@@ -108,6 +109,27 @@ def cmd_retrieve(args) -> None:
         rows.append(metrics)
     _print_table(
         rows, ["corpus", "system", "n_queries", "ndcg@10", "recall@10", "mrr@10", "index_seconds"]
+    )
+
+
+def cmd_bench(args) -> None:
+    from vdrloc.pipeline import run_bench
+
+    cfg = _cfg(args)
+    rows = [run_bench(_load(n), cfg, args.pages) for n in resolve_corpora(args.corpora)]
+    _print_table(
+        rows,
+        [
+            "corpus",
+            "system",
+            "device",
+            "pages",
+            "pages_per_second",
+            "embedding_mb_per_page",
+            "peak_device_memory_gb",
+            "embedding_gb_core",
+            "hours_core",
+        ],
     )
 
 
@@ -331,6 +353,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--k", type=int, default=100)
     s.add_argument("--max-queries", type=int, help="debug: first N queries only")
     s.set_defaults(func=cmd_retrieve)
+
+    s = sub.add_parser("bench", help="time page encoding on a sample of pages (cost numbers)")
+    corpora(s)
+    retriever(s)
+    s.add_argument("--pages", type=int, default=100, help="pages to time")
+    s.set_defaults(func=cmd_bench)
 
     s = sub.add_parser("fuse", help="reciprocal rank fusion of saved runs")
     corpora(s)
