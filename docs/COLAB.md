@@ -53,8 +53,14 @@ if [ ! -d /content/repo ]; then
 fi
 cd /content/repo && git pull -q --rebase
 pip install -q -e ".[models]"
+pip uninstall -y -q torchao   # see "Known problem" below
 vdrloc smoke
 ```
+
+**Known problem (seen 2026-11-28):** Colab preinstalls `torchao` 0.10.0, which current `peft`
+rejects with `ImportError: Found an incompatible version of torchao` as soon as a ColPali,
+ColQwen2.5 or ColSmol adapter is loaded. This project does not use `torchao`, so uninstall it.
+`vdrloc smoke` does not catch it (it loads no real model).
 
 To run someone's branch: `cd /content/repo && git fetch origin && git switch c/colqwen-runs`.
 
