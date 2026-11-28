@@ -38,6 +38,7 @@ from vdrloc.paths import figures_dir, results_dir
 from vdrloc.retrieval.base import Run, read_trec, write_trec
 from vdrloc.retrieval.factory import build_retriever
 from vdrloc.retrieval.fusion import reciprocal_rank_fusion
+from vdrloc.retrieval.late_interaction import LateInteractionRetriever
 from vdrloc.utils import get_logger, read_json, write_json, write_jsonl
 
 log = get_logger(__name__)
@@ -94,6 +95,9 @@ def run_retrieval(corpus: CorpusData, cfg: dict[str, Any], k: int = 100, use_cac
     cache = getattr(retriever, "cache", None)
     if cache is not None:
         extra["embedding_cache_mb"] = round(cache.size_bytes() / 2**20, 1)
+    if isinstance(retriever, LateInteractionRetriever):
+        extra.update(retriever.index_cost())
+        extra.update(retriever.query_latency(corpus.query_list()))
     return _save_retrieval(corpus, retriever.name, run, extra, cfg), retriever
 
 

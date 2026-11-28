@@ -9,6 +9,8 @@ which is what the localization code (``vdrloc.localization``) needs to turn scor
 
 from __future__ import annotations
 
+import statistics
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
@@ -20,7 +22,7 @@ from tqdm.auto import tqdm
 from vdrloc.data.corpus import CorpusData
 from vdrloc.data.schema import Query
 from vdrloc.retrieval.base import Run, topk_from_scores
-from vdrloc.utils import batched, get_logger, resolve_device
+from vdrloc.utils import batched, device_name, get_logger, resolve_device
 
 log = get_logger(__name__)
 
@@ -148,6 +150,8 @@ class LateInteractionRetriever:
         self.page_batch = page_batch
         self.page_ids: list[int] = []
         self.pages: dict[int, PageEmbedding] = {}
+        self.pages_encoded = 0  # by this object, i.e. not found in the cache
+        self._shard_log: list[dict] = []  # encode cost per chunk when there is no cache
         self._query_cache: dict[str, torch.Tensor] = {}
 
     # ---- indexing -----------------------------------------------------------------------------
@@ -161,11 +165,15 @@ class LateInteractionRetriever:
             list(batched(todo, shard)), desc=f"encode {corpus.name}", disable=not todo
         ):
             embs: list[PageEmbedding] = []
+            t0 = time.perf_counter()  # includes decoding page images, excludes the shard write
             for mini in batched(chunk, self.encode_batch):
                 embs.extend(self.encoder.encode_images([corpus.image(i) for i in mini]))
+            info = {"encode_seconds": round(time.perf_counter() - t0, 3), **self._hardware()}
+            self.pages_encoded += len(chunk)
             if self.cache is not None:
-                self.cache.write_shard(list(chunk), embs)
+                self.cache.write_shard(list(chunk), embs, info=info)
             else:
+                self._shard_log.append({**info, "ids": list(chunk)})
                 self.pages.update(zip(chunk, embs))
         if self.cache is not None:
             self.pages = self.cache.load(ids)
@@ -173,6 +181,73 @@ class LateInteractionRetriever:
 
     def page_embedding(self, corpus_id: int) -> PageEmbedding:
         return self.pages[corpus_id]
+
+    # ---- cost ---------------------------------------------------------------------------------
+    def _hardware(self) -> dict:
+        info: dict = {"encode_batch": self.encode_batch}
+        device = getattr(self.encoder, "device", None)
+        if device is not None:
+            info["device"] = device_name(torch.device(device))
+        dtype = getattr(self.encoder, "dtype", None)
+        if dtype is not None:
+            info["dtype"] = str(dtype).removeprefix("torch.")
+        return info
+
+    def index_cost(self) -> dict:
+        """Cost of encoding the pages, summed over every run that contributed to the cache.
+
+        Unlike the wall time of :meth:`index` (near zero when the pages are already cached), this
+        stays correct after disconnects and resumes. ``pages_timed`` counts the pages that have a
+        recorded time; shards written before timing was recorded are left out of the rate.
+        """
+        shards = self.cache.shard_info() if self.cache is not None else self._shard_log
+        timed = [s for s in shards if "encode_seconds" in s]
+        n_timed = sum(len(s["ids"]) for s in timed)
+        seconds = sum(s["encode_seconds"] for s in timed)
+        out: dict = {
+            "pages_encoded_this_run": self.pages_encoded,
+            "pages_timed": n_timed,
+            "encode_seconds": round(seconds, 2),
+            "pages_per_second": round(n_timed / seconds, 4) if seconds > 0 else None,
+        }
+        for key in ("device", "dtype"):
+            values = sorted({str(s[key]) for s in timed if key in s})
+            if values:
+                out[f"encode_{key}"] = ", ".join(values)
+        if self.cache is not None:
+            n_cached = len(self.cache.ids())
+            if n_cached:
+                out["embedding_mb_per_page"] = round(self.cache.page_bytes() / n_cached / 2**20, 4)
+        return out
+
+    def query_latency(self, queries: Sequence[Query], n: int = 20) -> dict:
+        """Median time to answer one query: encode it (no query cache), then score all pages.
+
+        Queries run one at a time, as in live search, after one untimed warm-up. Page embeddings
+        are already in memory; moving them to the scoring device is part of the scoring time.
+        """
+        if not self.page_ids:
+            raise RuntimeError("call index() first")
+        sample = list(queries)[:n]
+        if not sample:
+            return {}
+        pages = [self.pages[i].embeddings for i in self.page_ids]
+
+        def timed(text: str) -> tuple[float, float]:
+            t0 = time.perf_counter()
+            emb = self.encoder.encode_queries([text])[0]
+            t1 = time.perf_counter()
+            maxsim_matrix([emb], pages, device=self.score_device, page_batch=self.page_batch)
+            return t1 - t0, time.perf_counter() - t1
+
+        timed(sample[0].text)  # warm-up
+        times = [timed(q.text) for q in sample]
+        return {
+            "query_latency_ms": round(1000 * statistics.median(e + s for e, s in times), 1),
+            "query_encode_ms": round(1000 * statistics.median(e for e, _ in times), 1),
+            "query_score_ms": round(1000 * statistics.median(s for _, s in times), 1),
+            "latency_queries": len(times),
+        }
 
     # ---- queries ------------------------------------------------------------------------------
     def query_embeddings(

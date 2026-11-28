@@ -3,7 +3,7 @@
 Layout of one cache folder (``$VDRLOC_HOME/embeddings/<retriever>/<corpus>/``)::
 
     meta.json           which model produced these embeddings (checked on every open)
-    manifest.json       list of shards and the page ids in each
+    manifest.json       list of shards, the page ids in each, and what it cost to encode them
     shard_00000.pt      up to ``shard_size`` PageEmbeddings, float16
     queries.pt          {query text: (Lq, D) float16}
 
@@ -68,7 +68,11 @@ class EmbeddingCache:
         have = self.ids()
         return [i for i in ids if i not in have]
 
-    def write_shard(self, ids: Sequence[int], embs: Sequence[PageEmbedding]) -> Path:
+    def write_shard(
+        self, ids: Sequence[int], embs: Sequence[PageEmbedding], info: dict | None = None
+    ) -> Path:
+        """Save one shard. ``info`` (``encode_seconds``, ``device``, ``dtype``, ...) is kept in the
+        manifest, so encoding cost survives disconnects and resumed runs."""
         if len(ids) != len(embs):
             raise ValueError("ids and embeddings differ in length")
         name = f"shard_{len(self._manifest['shards']):05d}.pt"
@@ -81,7 +85,7 @@ class EmbeddingCache:
         tmp = self.root / (name + ".tmp")
         torch.save(payload, tmp)
         os.replace(tmp, self.root / name)
-        self._manifest["shards"].append({"file": name, "ids": payload["ids"]})
+        self._manifest["shards"].append({**(info or {}), "file": name, "ids": payload["ids"]})
         self._write_manifest()
         return self.root / name
 
@@ -113,6 +117,14 @@ class EmbeddingCache:
         tmp = self.root / "queries.pt.tmp"
         torch.save({k: v.to(torch.float16).cpu() for k, v in queries.items()}, tmp)
         os.replace(tmp, self.root / "queries.pt")
+
+    def shard_info(self) -> list[dict]:
+        """One manifest entry per shard (a copy)."""
+        return [dict(shard) for shard in self._manifest["shards"]]
+
+    def page_bytes(self) -> int:
+        """Bytes on disk of the page shards only (query embeddings excluded)."""
+        return sum((self.root / s["file"]).stat().st_size for s in self._manifest["shards"])
 
     def size_bytes(self) -> int:
         return sum(p.stat().st_size for p in self.root.glob("*.pt"))
