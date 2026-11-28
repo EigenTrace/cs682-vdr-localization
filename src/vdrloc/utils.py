@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import platform
 import random
 from collections.abc import Iterator, Sequence
 from pathlib import Path
@@ -41,18 +42,52 @@ def resolve_device(device: str = "auto") -> torch.device:
         return torch.device(device)
     if torch.cuda.is_available():
         return torch.device("cuda")
+    if _has_xpu():
+        return torch.device("xpu")
     if getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available():
         return torch.device("mps")
     return torch.device("cpu")
 
 
 def resolve_dtype(dtype: str, device: torch.device) -> torch.dtype:
-    """``auto``: bf16 on GPUs that support it (L4, A100), fp16 on older GPUs (T4), fp32 on CPU/MPS."""
+    """``auto``: bf16 on CUDA GPUs that support it (L4, A100), fp16 on older ones (T4) and on Intel
+    XPUs, fp32 on CPU/MPS.
+
+    On an Arc A370M, ColSmol in fp16 stays closer to the fp32 CPU embeddings than bf16 does (min
+    token cosine 0.9999 vs. 0.980), and fp32 does not fit in its 4 GB (see docs/DECISIONS.md).
+    """
     if dtype != "auto":
         return getattr(torch, dtype)
     if device.type == "cuda":
         return torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+    if device.type == "xpu":
+        return torch.float16
     return torch.float32
+
+
+def _has_xpu() -> bool:
+    return getattr(torch, "xpu", None) is not None and torch.xpu.is_available()
+
+
+def device_name(device: torch.device) -> str:
+    """Hardware name to record next to timings, e.g. ``Tesla L4``."""
+    if device.type == "cuda":
+        return torch.cuda.get_device_name(device)
+    if device.type == "xpu":
+        return torch.xpu.get_device_name(device)
+    return f"{device.type} ({platform.processor() or platform.machine()})"
+
+
+def reset_peak_memory(device: torch.device) -> None:
+    if device.type in ("cuda", "xpu"):
+        getattr(torch, device.type).reset_peak_memory_stats()
+
+
+def peak_memory_gb(device: torch.device) -> float | None:
+    """Peak memory allocated on a CUDA / XPU device since the last reset; ``None`` elsewhere."""
+    if device.type in ("cuda", "xpu"):
+        return getattr(torch, device.type).max_memory_allocated() / 2**30
+    return None
 
 
 def batched(items: Sequence[T], size: int) -> Iterator[Sequence[T]]:
