@@ -59,7 +59,10 @@ def resolve_dtype(dtype: str, device: torch.device) -> torch.dtype:
     if dtype != "auto":
         return getattr(torch, dtype)
     if device.type == "cuda":
-        return torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+        # Not torch.cuda.is_bf16_supported(): recent PyTorch counts emulated bf16, so it is True
+        # on a T4 (compute capability 7.5). Native bf16 starts with Ampere (8.0).
+        native_bf16 = torch.cuda.get_device_capability(device) >= (8, 0)
+        return torch.bfloat16 if native_bf16 else torch.float16
     if device.type == "xpu":
         return torch.float16
     return torch.float32
