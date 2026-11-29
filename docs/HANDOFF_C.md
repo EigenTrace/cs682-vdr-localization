@@ -127,9 +127,9 @@ drop teammates' committed rows (`git diff results/summary`).
 2. Upload `workspace/embeddings/<system>/<corpus>/` and `workspace/results/<corpus>/<system>/` to
    the same paths under `cs682-vdr/workspace` on Google Drive (Member C's Google account owns it).
    Only Member C writes `embeddings/`.
-3. Team access to the `cs682-vdr` folder: the [link](https://drive.google.com/drive/folders/1sLo24QjwYKP_fQY5sX_xd90yIHSJGgUo) is in
-   [COLAB.md](COLAB.md). The folder is still private (only the owner has access), so Member C must
-   approve each access request (as Editor).
+3. Team access to the `cs682-vdr` folder: since 2026-11-28 anyone with the link can view it (link
+   in [COLAB.md](COLAB.md)). Teammates who need to write results still need Editor access, which
+   Member C grants.
 4. Tell D and E: the caches record their dtype. On a machine whose `auto` differs (CPU, Mac), they
    must add `--set dtype=bfloat16`. They should never delete a shared cache.
 5. Open a pull request only when Member C asks.
