@@ -4,6 +4,38 @@ Newest first. When you change the plan, a default, or how a number is computed, 
 date, decision, why, who. This becomes the "Experimental setup" and "Limitations" material for the
 report.
 
+### 2026-11-28 · ColQwen2.5 `dev` sanity check passes (RTX 5070, bf16) · C (Parthav)
+
+Full computer_science run (1,360 pages, 215 English queries): nDCG@10 0.7706, nDCG@5 0.7346,
+Recall@1/5/10 0.3068 / 0.6539 / 0.8117, MRR@10 0.8785. V3 Table 1 reports 72.3; the agreed band is
+67.3–77.3, so the run passes, near the upper edge (+4.8 points). V3's table may average query
+languages (not verified), so we do not read the gap as meaningful. `check-cache`: 1,360 / 1,360
+pages, no NaN / inf in pages or queries, one dtype (bfloat16). Setup: `low_vram=true
+encode_batch=32 page_batch=64`, transformers 5.24.1, peft 0.20.0, colpali-engine 0.3.18, PyTorch
+2.13.0+cu130. Cost: 0.99 pages/s (1,376 s), 0.1877 MB/page on disk, median query latency 254 ms
+(137 ms encode + 116 ms scoring 1,360 pages, 20 queries).
+
+### 2026-11-28 · ColQwen2.5 throughput, and `low_vram` for 8 GB GPUs · C (Parthav)
+
+**Hardware: GeForce RTX 5070 Laptop GPU (8 GB), Windows 11, driver 591.97. It is not the L4 that
+TASKS.md names** (none was available), so these timings do not describe an L4.
+
+100 pages of computer_science, bf16, `low_vram=true encode_batch=32`: **0.91 pages/s** (1.09
+s/page), **0.1872 MB/page** (755 tokens/page), 5.86 GB peak allocated; projected for `core`: 1.41
+GB of embeddings, 2.35 h of encoding. The full `dev` run above measured 0.99 pages/s.
+
+Why `low_vram` exists: the stock path ran at 0.0485 pages/s (20 pages, `encode_batch=1`, 7.73 GB
+peak, 44 h projected for `core`). The bf16 weights alone are 7.11 GiB (vision tower 1.24, language
+layers 5.28, token embeddings 0.58), but the driver reported only 6.83 GiB of 7.96 free before
+loading, and 0 free after. We infer that Windows moved the overflow to system RAM. `low_vram` runs
+the vision tower over a group of pages, then the language model, with only one on the GPU, and
+looks tokens up in a CPU copy of the embedding table. Weights, precision and model code are
+unchanged. On 8 computer_science pages and 3 queries a prototype of the two stages gave outputs
+identical to the stock path (max absolute difference 0.0, bf16). The repository version, which
+also keeps the embedding table on the CPU, passes a GPU test against the stock path on a synthetic
+page and query (`pytest -m gpu tests/test_offload.py`, tolerance 1e-3). With the same 20 pages it
+ran at 1.24 pages/s. The option is off by default.
+
 ### 2026-11-28 · ColSmol on `dev` (Intel Arc A370M, fp16) · C (Parthav)
 
 Full computer_science run (1,360 pages, 215 English queries): nDCG@10 0.6123, nDCG@5 0.5846,
@@ -81,6 +113,7 @@ prior is a strong baseline on text-heavy pages, so RQ1 must report it.
 
 ## Open items
 
-- [ ] (C) Measured ColQwen2.5 throughput on an L4: pages/second, MB/page.
+- [x] (C) Measured ColQwen2.5 throughput: pages/second, MB/page. **Measured on an RTX 5070 Laptop
+  GPU, not on the L4 the task names**; see the 2026-11-28 entry. L4 timings are still unmeasured.
 - [ ] (A) Licences of the seven corpora other than computer_science.
 - [ ] (A) Which "Fin." column in V3 Table 1 is finance_en.
