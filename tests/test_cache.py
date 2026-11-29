@@ -40,3 +40,13 @@ def test_query_cache(tmp_path):
     c = EmbeddingCache(tmp_path)
     c.save_queries({"hello": torch.ones(3, 4)})
     assert torch.equal(c.load_queries()["hello"].float(), torch.ones(3, 4))
+
+
+def test_shard_cost_is_kept_across_reopening(tmp_path):
+    c = EmbeddingCache(tmp_path)
+    c.write_shard([1], [_emb()], info={"encode_seconds": 2.5, "device": "L4"})
+    c.save_queries({"hello": torch.ones(3, 4)})
+    again = EmbeddingCache(tmp_path)
+    (shard,) = again.shard_info()
+    assert shard["encode_seconds"] == 2.5 and shard["device"] == "L4" and shard["ids"] == [1]
+    assert 0 < again.page_bytes() < again.size_bytes()  # queries.pt is not page storage

@@ -18,8 +18,10 @@ from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
+import torch
 
 from vdrloc.config import save_config
+from vdrloc.data.corpora import CORPORA, resolve_corpora
 from vdrloc.data.corpus import CorpusData
 from vdrloc.eval.breakdown import breakdown, query_groups
 from vdrloc.eval.retrieval_metrics import DEFAULT_METRICS, evaluate_run
@@ -34,13 +36,26 @@ from vdrloc.localization.baselines import (
 )
 from vdrloc.localization.geometry import peak_window
 from vdrloc.localization.metrics import DEFAULT_FRACTIONS, localize_pair, summarize
-from vdrloc.paths import figures_dir, results_dir
+from vdrloc.paths import figures_dir, results_dir, slug, workspace
 from vdrloc.retrieval.base import Run, read_trec, write_trec
+from vdrloc.retrieval.cache import EmbeddingCache
 from vdrloc.retrieval.factory import build_retriever
 from vdrloc.retrieval.fusion import reciprocal_rank_fusion
-from vdrloc.utils import get_logger, read_json, write_json, write_jsonl
+from vdrloc.retrieval.late_interaction import LateInteractionRetriever
+from vdrloc.utils import (
+    batched,
+    device_name,
+    get_logger,
+    peak_memory_gb,
+    read_json,
+    reset_peak_memory,
+    write_json,
+    write_jsonl,
+)
 
 log = get_logger(__name__)
+
+CORE_PAGES = sum(CORPORA[name].pages for name in resolve_corpora(["core"]))
 
 
 def _save_retrieval(
@@ -94,7 +109,108 @@ def run_retrieval(corpus: CorpusData, cfg: dict[str, Any], k: int = 100, use_cac
     cache = getattr(retriever, "cache", None)
     if cache is not None:
         extra["embedding_cache_mb"] = round(cache.size_bytes() / 2**20, 1)
+    if isinstance(retriever, LateInteractionRetriever):
+        extra.update(retriever.index_cost())
+        extra.update(retriever.query_latency(corpus.query_list()))
     return _save_retrieval(corpus, retriever.name, run, extra, cfg), retriever
+
+
+def run_bench(
+    corpus: CorpusData, cfg: dict[str, Any], n_pages: int = 100, warmup: int = 1
+) -> dict[str, Any]:
+    """Time page encoding on ``n_pages`` pages spread evenly over the corpus.
+
+    Nothing is written to the embedding cache and no run or ``metrics.json`` is touched, so this is
+    safe to repeat on a new GPU. ``warmup`` batches are encoded first and not timed.
+    """
+    if cfg.get("type") not in ("late_interaction", "fake"):
+        raise ValueError(f"bench needs a late-interaction retriever, got {cfg.get('type')!r}")
+    if n_pages < 1:
+        raise ValueError("n_pages must be at least 1")
+    retriever = build_retriever(cfg, corpus.name, use_cache=False)
+    encoder, batch = retriever.encoder, retriever.encode_batch
+    ids = sorted(corpus.pages)
+    n = min(n_pages, len(ids))
+    sample = [ids[i * len(ids) // n] for i in range(n)]
+    for _ in range(warmup):
+        encoder.encode_images([corpus.image(i) for i in sample[:batch]])
+    device = torch.device(getattr(encoder, "device", "cpu"))
+    reset_peak_memory(device)
+
+    embs = []
+    t0 = time.perf_counter()
+    for mini in batched(sample, batch):
+        embs.extend(encoder.encode_images([corpus.image(i) for i in mini]))
+    seconds = time.perf_counter() - t0
+
+    # What the cache stores per page: float16 token vectors plus the int32 grid.
+    n_bytes = sum(2 * e.embeddings.numel() + 4 * e.grid_index.numel() for e in embs)
+    peak = peak_memory_gb(device)
+    result = {
+        "system": retriever.name,
+        "corpus": corpus.name,
+        "pages": n,
+        "encode_batch": batch,
+        "low_vram": bool(getattr(encoder, "low_vram", False)),
+        "device": device_name(device),
+        "dtype": str(getattr(encoder, "dtype", "n/a")).removeprefix("torch."),
+        "seconds": round(seconds, 2),
+        "pages_per_second": round(n / seconds, 4),
+        "seconds_per_page": round(seconds / n, 4),
+        "tokens_per_page": round(sum(e.embeddings.shape[0] for e in embs) / n, 1),
+        "embedding_mb_per_page": round(n_bytes / n / 2**20, 4),
+        "embedding_gb_core": round(n_bytes / n * CORE_PAGES / 2**30, 3),
+        "hours_core": round(seconds / n * CORE_PAGES / 3600, 2),
+        "peak_device_memory_gb": None if peak is None else round(peak, 2),
+    }
+    out = results_dir(corpus.name, retriever.name)
+    write_json(result, out / f"bench_{slug(result['device'])}.json")
+    return result
+
+
+def check_cache(corpus_name: str, system: str) -> dict[str, Any]:
+    """Verify one embedding cache before handing it over: complete, finite, one precision.
+
+    Reads only the cache files, so it needs neither the model nor the dataset. ``expected_pages`` is
+    ``None`` for corpora outside the registry (the synthetic one).
+    """
+    root = workspace() / "embeddings" / slug(system) / corpus_name
+    info = CORPORA.get(corpus_name)
+    row: dict[str, Any] = {
+        "system": system,
+        "corpus": corpus_name,
+        "pages": 0,
+        "expected_pages": info.pages if info else None,
+        "bad_pages": 0,
+        "bad_queries": 0,
+        "dtype": "",
+        "device": "",
+        "ok": False,
+    }
+    if not (root / "manifest.json").exists():
+        return row
+    cache = EmbeddingCache(root)
+    shards = cache.shard_info()
+    for shard in shards:  # one shard at a time keeps memory low
+        pages = cache.load(shard["ids"])
+        row["bad_pages"] += sum(
+            not bool(torch.isfinite(p.embeddings).all()) for p in pages.values()
+        )
+    row["pages"] = len(cache.ids())
+    row["bad_queries"] = sum(
+        not bool(torch.isfinite(v).all()) for v in cache.load_queries().values()
+    )
+    for key in ("dtype", "device"):
+        row[key] = ", ".join(sorted({str(s[key]) for s in shards if key in s}))
+    complete = row["expected_pages"] is None or row["pages"] == row["expected_pages"]
+    row["ok"] = bool(
+        row["pages"]
+        and complete
+        and not row["bad_pages"]
+        and not row["bad_queries"]
+        and "," not in row["dtype"]
+    )
+    return row
 
 
 def run_fusion(

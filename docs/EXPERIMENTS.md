@@ -31,6 +31,33 @@ Everything goes to `$VDRLOC_HOME/results/<corpus>/<system>/`:
 Page embeddings: `$VDRLOC_HOME/embeddings/<retriever>/<corpus>/`. Overlays:
 `$VDRLOC_HOME/figures/<corpus>/<retriever>/`.
 
+## Cost numbers (Member C)
+
+```bash
+# time page encoding on 100 pages spread over the corpus; touches no cache, run or metrics.json
+vdrloc bench --corpora dev --retriever configs/retrievers/colqwen2_5.yaml --pages 100
+```
+
+`bench` writes `bench_<device>.json` next to the run (pages/second, MB/page, peak GPU memory and
+the projected size and encoding time of `core`).
+
+Every late-interaction `vdrloc retrieve` also records these in `metrics.json`:
+
+| Field | Meaning |
+|---|---|
+| `encode_seconds`, `pages_timed`, `pages_per_second` | page encoding, summed over every run that filled the cache (survives disconnects) |
+| `index_seconds` | wall time of this call only: near zero when the pages were already cached |
+| `encode_device`, `encode_dtype` | hardware and precision that produced the embeddings |
+| `embedding_mb_per_page` | page shards on disk / cached pages |
+| `query_latency_ms` | median over 20 single queries: encode (`query_encode_ms`) + score all pages (`query_score_ms`) |
+
+Compare timings only between rows with the same `encode_device`.
+
+**ColQwen2.5 on an 8 GB GPU:** add `--set low_vram=true encode_batch=32 page_batch=64`. The vision
+tower and language model then take turns on the GPU (see [DECISIONS.md](DECISIONS.md)). The CPU copy
+of the weights needs free system RAM: close browsers and other large programs, or swapping the two
+parts becomes much slower.
+
 ## RQ2: retrieval baselines and fusion (Members B, C)
 
 ```bash

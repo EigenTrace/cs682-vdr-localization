@@ -8,7 +8,7 @@ Real models need a GPU; we use Colab. Development and unit tests run on any lapt
 |---|---|---|---|
 | **L4** (Colab Pro) | 24 GB (≈22.5 usable) | yes | ColQwen2.5, ColPali, BGE-M3, zoom-in: the default |
 | A100 (Colab Pro, when available) | 40/80 GB | yes | same, faster; bigger `encode_batch` |
-| T4 (free) | 16 GB | **no** | ColSmol, BM25, BGE-M3, analysis. 3B models run in fp16 and may be unstable |
+| T4 (free) | 16 GB | emulated | ColSmol, BM25, BGE-M3, analysis. ColQwen2.5 **breaks in fp16** (NaN pages, see DECISIONS.md); `dtype: auto` uses emulated bf16, which is slower |
 
 Runtime → Change runtime type → L4. Check with `!nvidia-smi`. Rates recorded in March 2026: L4
 ≈1.7 compute units/hour; $10 buys 100 units (≈58 L4-hours). The whole project needs roughly
@@ -16,9 +16,13 @@ Runtime → Change runtime type → L4. Check with `!nvidia-smi`. Rates recorded
 
 ## The shared workspace on Google Drive
 
+**Folder: [cs682-vdr](https://drive.google.com/drive/folders/1sLo24QjwYKP_fQY5sX_xd90yIHSJGgUo)** (owned by Member C). Anyone with the link can **view** it. To write
+your own `results/` (step 2 below, and any run with `VDRLOC_HOME` on this folder) you need Editor
+access: use *Request editor access* in Drive.
+
 Encoding pages is the expensive step, so it happens **once** and everyone reuses the results.
 
-1. Member C creates a Drive folder `cs682-vdr` and shares it with the team (Editor).
+1. Member C owns the `cs682-vdr` folder linked above and grants Editor access on request.
 2. Everyone else: in Drive, open *Shared with me* → right-click `cs682-vdr` → **Organize → Add
    shortcut** → *My Drive*. Now the same path works for all of us:
    `/content/drive/MyDrive/cs682-vdr/workspace`.
@@ -53,8 +57,14 @@ if [ ! -d /content/repo ]; then
 fi
 cd /content/repo && git pull -q --rebase
 pip install -q -e ".[models]"
+pip uninstall -y -q torchao   # see "Known problem" below
 vdrloc smoke
 ```
+
+**Known problem (seen 2026-11-28):** Colab preinstalls `torchao` 0.10.0, which current `peft`
+rejects with `ImportError: Found an incompatible version of torchao` as soon as a ColPali,
+ColQwen2.5 or ColSmol adapter is loaded. This project does not use `torchao`, so uninstall it.
+`vdrloc smoke` does not catch it (it loads no real model).
 
 To run someone's branch: `cd /content/repo && git fetch origin && git switch c/colqwen-runs`.
 

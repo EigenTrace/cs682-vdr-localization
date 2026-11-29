@@ -4,7 +4,8 @@ Config keys by ``type``:
 
 - ``bm25``:             k1, b, stopwords
 - ``dense_text``:       model, batch_size, max_length, device
-- ``late_interaction``: family, checkpoint, dtype, device, max_num_visual_tokens, encode_batch, page_batch
+- ``late_interaction``: family, checkpoint, dtype, device, max_num_visual_tokens, low_vram, encode_batch,
+                        page_batch
 - ``fake``:             grid, dim (synthetic smoke tests only)
 """
 
@@ -58,11 +59,14 @@ def build_retriever(cfg: dict[str, Any], corpus_name: str, use_cache: bool = Tru
                 dtype=cfg.get("dtype", "auto"),
                 max_num_visual_tokens=cfg.get("max_num_visual_tokens"),
                 name=name,
+                low_vram=cfg.get("low_vram", False),
             )
             meta = {
                 "family": cfg["family"],
                 "checkpoint": encoder.checkpoint,
                 "max_num_visual_tokens": cfg.get("max_num_visual_tokens"),
+                # model precision: pages encoded in fp16 and bf16 must not share a cache
+                "dtype": str(encoder.dtype).removeprefix("torch."),
             }
         cache = EmbeddingCache(embeddings_dir(name, corpus_name), meta=meta) if use_cache else None
         return LateInteractionRetriever(

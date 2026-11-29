@@ -65,13 +65,13 @@ Depends on: C's visual runs for fusion (Week 2).
 Code: `retrieval/late_interaction.py`, `retrieval/colpali.py`, `retrieval/cache.py`, `src/vdrloc/train/`
 
 **Week 1**
-- [ ] Create the shared Drive folder `cs682-vdr/workspace` and share it with the team (see [COLAB.md](COLAB.md)). You are the only writer of `embeddings/`.
-- [ ] Time 100 pages of ColQwen2.5 on an L4 (`vdrloc retrieve --corpora dev ... --max-queries 5` and watch the progress bar); post pages/second and GB/page in DECISIONS.md.
-- [ ] ColSmol and ColQwen2.5 on `dev`. Sanity check against ViDoRe V3 Table 1: ColQwen2.5 on Computer Science reported 72.3 nDCG@10 (that table may average languages; within a few points is fine).
+- [x] Create the shared Drive folder `cs682-vdr/workspace` and share it with the team (see [COLAB.md](COLAB.md)). You are the only writer of `embeddings/`. *(Shared by link, view only; Editor access on request.)*
+- [x] Time 100 pages of ColQwen2.5 on an L4 (`vdrloc retrieve --corpora dev ... --max-queries 5` and watch the progress bar); post pages/second and GB/page in DECISIONS.md. *(Done with `vdrloc bench` on an RTX 5070 Laptop GPU, not an L4.)*
+- [x] ColSmol and ColQwen2.5 on `dev`. Sanity check against ViDoRe V3 Table 1: ColQwen2.5 on Computer Science reported 72.3 nDCG@10 (that table may average languages; within a few points is fine).
 
 **Week 2**
-- [ ] ColQwen2.5, ColSmol, ColPali on all core corpora. Record index time, embedding MB per page, query latency (all in `metrics.json`).
-- [ ] Hand embeddings to D and E (they only read them).
+- [x] ColQwen2.5, ColSmol, ColPali on all core corpora. Record index time, embedding MB per page, query latency (all in `metrics.json`).
+- [x] Hand embeddings to D and E (they only read them). *(On Drive in `cs682-vdr/workspace/embeddings/`; see DECISIONS.md, 2026-11-29.)*
 
 **Stretch (only if the Week 2 checkpoint is met)**
 - [ ] `vdrloc train-lora --config configs/train/colsmol_lora.yaml` with `max_steps: 5` first; then a real run (start with ~4K examples).
