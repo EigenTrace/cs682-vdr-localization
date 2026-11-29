@@ -4,6 +4,17 @@ Newest first. When you change the plan, a default, or how a number is computed, 
 date, decision, why, who. This becomes the "Experimental setup" and "Limitations" material for the
 report.
 
+### 2026-11-28 · ColSmol on `dev` (Intel Arc A370M, fp16) · C (Parthav)
+
+Full computer_science run (1,360 pages, 215 English queries): nDCG@10 0.6123, nDCG@5 0.5846,
+Recall@1/5/10 0.2583 / 0.5278 / 0.6471, MRR@10 0.7565. `vdrloc check-cache`: 1,360 pages, no NaN /
+inf in pages or queries, one dtype. Cost on this laptop GPU (4 GB), `encode_batch=1`: 0.10 pages/s
+(13,141 s), 0.28 MB/page, median query latency 4.2 s (2.1 s encode + 1.8 s scoring, 20 queries).
+These timings describe this GPU only, not an L4. fp16 was chosen after a 4-page check against fp32
+on CPU (min token cosine 0.9999; bf16 gave 0.980); on this card fp32 does not fit and batches over 1
+were slower per page. The full run was not repeated in another precision. V3 gives no ColSmol
+number to compare with.
+
 ### 2026-11-28 · ColQwen2.5 must not run in fp16 on a T4 · C (Parthav)
 
 On a free Colab T4 (transformers 5.22.1, peft 0.20.0, colpali-engine 0.3.18), a ColQwen2.5 `dev`

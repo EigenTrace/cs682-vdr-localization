@@ -1,6 +1,6 @@
 # Member C handoff: finish the runs on an RTX 5070 laptop
 
-State as of 2026-11-28, about 19:45 (US Eastern). Branch: `c/visual-retrieval-cost` (no pull
+State as of 2026-11-28, about 20:00 (US Eastern). Branch: `c/visual-retrieval-cost` (no pull
 request yet). Member C's tasks are in [TASKS.md](TASKS.md#member-c-visual-retrieval-at-scale--fine-tune-stretch).
 
 ## Rules
@@ -45,7 +45,7 @@ message says `torch.bfloat16`.
 |---|---|---|
 | ColQwen2.5 `bench`, 20 pages, bf16 (emulated) | Tesla T4 | 0.19 pages/s |
 | ColQwen2.5 `bench`, 100 pages, fp16 | Tesla T4 | 0.96 pages/s, 0.1872 MB/page, 755 tokens/page, 9.14 GB peak. **Do not report: fp16 is broken** |
-| ColSmol `dev` retrieval, fp16 | Intel Arc A370M (other laptop) | still running; score unknown, cache not yet checked |
+| ColSmol `dev` retrieval, fp16 | Intel Arc A370M (other laptop) | **done** (19:55): nDCG@10 0.6123, 215 queries, `check-cache` PASS, 0.10 pages/s, 0.28 MB/page ([DECISIONS.md](DECISIONS.md)) |
 | ColQwen2.5 `dev` retrieval, bf16 | Tesla T4 | still running (backup for the sanity check); score unknown |
 
 The Colab account has no subscription or compute units, so an L4 was not available.
