@@ -3,6 +3,12 @@
 State as of 2026-11-28, about 20:00 (US Eastern). Branch: `c/visual-retrieval-cost` (no pull
 request yet). Member C's tasks are in [TASKS.md](TASKS.md#member-c-visual-retrieval-at-scale--fine-tune-stretch).
 
+> **Out of date.** This was the note for moving work to the RTX 5070 laptop. Since it was written:
+> the 100-page timing and both `dev` runs are done there (ColQwen2.5 passes the sanity check), and
+> ColQwen2.5 needs `--set low_vram=true encode_batch=32 page_batch=64` on that card, **not** the
+> `encode_batch=1` commands below. The `core` runs and the Drive upload are not finished. Current
+> results are in [DECISIONS.md](DECISIONS.md) and `results/summary/`.
+
 ## Rules
 
 - Commit and push to `c/visual-retrieval-cost` only. Never push to `main`. Do not open or merge a

@@ -22,7 +22,7 @@ access: use *Request editor access* in Drive.
 
 Encoding pages is the expensive step, so it happens **once** and everyone reuses the results.
 
-1. Member C creates a Drive folder `cs682-vdr` and shares it with the team (Editor).
+1. Member C owns the `cs682-vdr` folder linked above and grants Editor access on request.
 2. Everyone else: in Drive, open *Shared with me* → right-click `cs682-vdr` → **Organize → Add
    shortcut** → *My Drive*. Now the same path works for all of us:
    `/content/drive/MyDrive/cs682-vdr/workspace`.

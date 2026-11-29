@@ -64,7 +64,8 @@ class ColEncoder:
     Args:
         family: ``colpali`` | ``colqwen2_5`` | ``colsmol``.
         checkpoint: Hugging Face model id (defaults in :data:`DEFAULT_CHECKPOINTS`).
-        device / dtype: ``auto`` picks CUDA + bf16 on an L4/A100, fp16 on a T4, fp32 on CPU.
+        device / dtype: ``auto`` picks bf16 on CUDA GPUs where PyTorch supports it (emulated on a
+            T4), fp32 on CPU; see :func:`vdrloc.utils.resolve_dtype`.
         max_num_visual_tokens: ColQwen2.5 only. Default (None) keeps the checkpoint setting (768).
             Raising it encodes pages at higher resolution (used by the zoom-in "full page" control).
         low_vram: ColQwen2.5 on a CUDA GPU only, for 8 GB cards. Each call to

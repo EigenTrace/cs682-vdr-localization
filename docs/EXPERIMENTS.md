@@ -53,6 +53,11 @@ Every late-interaction `vdrloc retrieve` also records these in `metrics.json`:
 
 Compare timings only between rows with the same `encode_device`.
 
+**ColQwen2.5 on an 8 GB GPU:** add `--set low_vram=true encode_batch=32 page_batch=64`. The vision
+tower and language model then take turns on the GPU (see [DECISIONS.md](DECISIONS.md)). The CPU copy
+of the weights needs free system RAM: close browsers and other large programs, or swapping the two
+parts becomes much slower.
+
 ## RQ2: retrieval baselines and fusion (Members B, C)
 
 ```bash
