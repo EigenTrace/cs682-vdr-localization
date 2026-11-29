@@ -4,6 +4,61 @@ Newest first. When you change the plan, a default, or how a number is computed, 
 date, decision, why, who. This becomes the "Experimental setup" and "Limitations" material for the
 report.
 
+### 2026-11-29 · All three visual retrievers on `core` (RTX 5070 Laptop, bf16) · C (Parthav)
+
+12 runs, English queries (215 / 318 / 364 / 309). `vdrloc check-cache` passes for all 12 caches:
+every page present, no NaN / inf in pages or queries, one dtype (bfloat16). nDCG@10, with ViDoRe V3
+**Table 9** (English queries, English datasets) in brackets, in points:
+
+| System | computer_science | hr | pharmaceuticals | finance_en | mean |
+|---|---|---|---|---|---|
+| ColQwen2.5 | 0.7706 (75.2) | 0.6022 (59.2) | 0.6319 (60.9) | 0.6173 (61.2) | 0.6555 |
+| ColPali | 0.7223 (72.5) | 0.5336 (53.3) | 0.5907 (57.7) | 0.4563 (43.3) | 0.5757 |
+| ColSmol-256M | 0.6104 (57.4) | 0.4959 (46.0) | 0.5443 (51.4) | 0.5447 (47.7) | 0.5488 |
+
+- **Use Table 9, not Table 1, for comparisons.** Table 1 (ColQwen2.5: 72.3 on C.S.) is the one the
+  paper contrasts with its mono-lingual tables as cross-lingual, and it runs lower. Against Table 9,
+  ColQwen2.5 differs by +0.5 to +2.3 points, ColPali by -0.3 to +2.3, ColSmol by
+  +3.0 to +6.8. We do not know why ColSmol is consistently higher than reported. The `dev` gate
+  stayed the one agreed beforehand (67.3–77.3, from Table 1).
+- In Table 9, "Fin." is the only finance column among the English datasets, so we read it as
+  finance_en. Values were taken from the arXiv HTML of 2601.08620 on 2026-11-29 by an AI web reader
+  that quoted the rows; check them against the PDF before using them in the report.
+- **ColPali is below ColSmol on finance_en** (0.4563 vs. 0.5447). Table 9 shows the same order (43.3
+  vs. 47.7). Before finding it we checked: no hub pages in the top 10, saved scores reproduce from
+  `run.trec`, 1,031 tokens per page with unit norm, 12 re-encoded pages identical to the cache, and
+  the only duplicate embeddings are 4 groups of pixel-identical pages (none labelled relevant). Its
+  gap to ColSmol is large on numerical queries and chart pages. A likely reason is ColPali's
+  448×448 input on dense pages, which we did not test.
+
+Cost on this GPU (**not an L4**), encoding summed over the four corpora (7,725 pages):
+
+| System | encode time | pages/s (per-corpus range) | MB/page | embeddings | median query latency |
+|---|---|---|---|---|---|
+| ColQwen2.5 | 1.64 h | 1.31 (0.93–1.61) | 0.188 | 1.42 GiB | 201–321 ms |
+| ColPali | 0.64 h | 3.35 (3.31–3.42) | 0.256 | 1.93 GiB | 146–331 ms |
+| ColSmol-256M | 0.90 h | 2.38 (2.14–2.84) | 0.253 | 1.91 GiB | 186–381 ms |
+
+Setup: ColQwen2.5 `low_vram=true encode_batch=32 page_batch=64`; ColSmol and ColPali
+`encode_batch=1 page_batch=64`. **Timings are noisy:** other programs ran on the laptop, and
+ColQwen2.5 slowed sharply when free system RAM fell to about 1 GB (one 256-page shard took 448 s,
+others about 160 s); we infer that `low_vram` was re-reading the CPU copy of the weights from disk.
+Latency grows with corpus size and was also measured under varying load, so do not read small
+differences between systems as real. ColQwen2.5 computer_science was searched
+again from its cache during the `core` run: same nDCG@10, `index_seconds` now 0.59 (use
+`encode_seconds`), latency 261 ms (254 ms in the first run).
+
+Problems found and fixed on the way:
+
+- **ColPali did not load** with transformers 5.24.1: the unused text-generation head stayed on the
+  `meta` device. It is now replaced by a pass-through, and the processor's all-ignored `labels` are
+  dropped (they made the model compute a loss from that head). Checked: all 605 base and 254 adapter
+  tensors equal the checkpoint files, and there is a GPU test (`tests/test_colpali_head.py`).
+- `vdrloc retrieve` with several corpora kept the previous model loaded while loading the next
+  (fixed, with a test). The long runs used one corpus per command.
+- One ColQwen2.5 run was stopped by Claude Code's low-memory safeguard and resumed from the saved
+  shards.
+
 ### 2026-11-28 · ColSmol on `dev` rerun (RTX 5070, bf16) · C (Parthav)
 
 Full computer_science run (1,360 pages, 215 English queries): nDCG@10 0.6104, nDCG@5 0.5802,
