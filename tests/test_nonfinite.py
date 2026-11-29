@@ -3,9 +3,13 @@
 import pytest
 import torch
 
+from vdrloc.paths import embeddings_dir
+from vdrloc.pipeline import check_cache, run_retrieval
 from vdrloc.retrieval.base import topk_from_scores
 from vdrloc.retrieval.cache import EmbeddingCache
 from vdrloc.retrieval.late_interaction import LateInteractionRetriever, PageEmbedding
+
+FAKE = {"name": "fake", "type": "fake", "grid": [16, 12], "dim": 64}
 
 
 def _page(value: float) -> PageEmbedding:
@@ -45,5 +49,28 @@ def test_search_without_a_cache_also_refuses_nan(corpus, encoder):
 
 def test_cache_refuses_to_mix_precisions(tmp_path):
     EmbeddingCache(tmp_path, meta={"family": "x", "dtype": "float16"})
-    with pytest.raises(ValueError, match="dtype"):
+    with pytest.raises(ValueError, match="--set dtype=float16") as err:
         EmbeddingCache(tmp_path, meta={"family": "x", "dtype": "bfloat16"})
+    assert "delete the folder" not in str(err.value)
+
+
+def test_check_cache_passes_a_good_cache_and_fails_a_poisoned_one(corpus):
+    run_retrieval(corpus, FAKE, k=3)
+    good = check_cache("synthetic", "fake")
+    assert good["ok"] and good["pages"] == len(corpus.pages) and good["bad_pages"] == 0
+
+    # a shard written by older code, which did not check for NaN
+    shard = next(embeddings_dir("fake", "synthetic").glob("shard_*.pt"))
+    payload = torch.load(shard, weights_only=True)
+    payload["embeddings"][0][0, 0] = float("nan")
+    torch.save(payload, shard)
+    bad = check_cache("synthetic", "fake")
+    assert not bad["ok"] and bad["bad_pages"] == 1
+
+
+def test_check_cache_fails_incomplete_or_missing_caches():
+    cache = EmbeddingCache(embeddings_dir("x", "computer_science"))
+    cache.write_shard([0], [_page(1.0)])
+    row = check_cache("computer_science", "x")
+    assert row["pages"] == 1 and row["expected_pages"] == 1360 and not row["ok"]
+    assert not check_cache("hr", "x")["ok"]

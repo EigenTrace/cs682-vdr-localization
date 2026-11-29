@@ -36,8 +36,9 @@ from vdrloc.localization.baselines import (
 )
 from vdrloc.localization.geometry import peak_window
 from vdrloc.localization.metrics import DEFAULT_FRACTIONS, localize_pair, summarize
-from vdrloc.paths import figures_dir, results_dir, slug
+from vdrloc.paths import figures_dir, results_dir, slug, workspace
 from vdrloc.retrieval.base import Run, read_trec, write_trec
+from vdrloc.retrieval.cache import EmbeddingCache
 from vdrloc.retrieval.factory import build_retriever
 from vdrloc.retrieval.fusion import reciprocal_rank_fusion
 from vdrloc.retrieval.late_interaction import LateInteractionRetriever
@@ -164,6 +165,51 @@ def run_bench(
     out = results_dir(corpus.name, retriever.name)
     write_json(result, out / f"bench_{slug(result['device'])}.json")
     return result
+
+
+def check_cache(corpus_name: str, system: str) -> dict[str, Any]:
+    """Verify one embedding cache before handing it over: complete, finite, one precision.
+
+    Reads only the cache files, so it needs neither the model nor the dataset. ``expected_pages`` is
+    ``None`` for corpora outside the registry (the synthetic one).
+    """
+    root = workspace() / "embeddings" / slug(system) / corpus_name
+    info = CORPORA.get(corpus_name)
+    row: dict[str, Any] = {
+        "system": system,
+        "corpus": corpus_name,
+        "pages": 0,
+        "expected_pages": info.pages if info else None,
+        "bad_pages": 0,
+        "bad_queries": 0,
+        "dtype": "",
+        "device": "",
+        "ok": False,
+    }
+    if not (root / "manifest.json").exists():
+        return row
+    cache = EmbeddingCache(root)
+    shards = cache.shard_info()
+    for shard in shards:  # one shard at a time keeps memory low
+        pages = cache.load(shard["ids"])
+        row["bad_pages"] += sum(
+            not bool(torch.isfinite(p.embeddings).all()) for p in pages.values()
+        )
+    row["pages"] = len(cache.ids())
+    row["bad_queries"] = sum(
+        not bool(torch.isfinite(v).all()) for v in cache.load_queries().values()
+    )
+    for key in ("dtype", "device"):
+        row[key] = ", ".join(sorted({str(s[key]) for s in shards if key in s}))
+    complete = row["expected_pages"] is None or row["pages"] == row["expected_pages"]
+    row["ok"] = bool(
+        row["pages"]
+        and complete
+        and not row["bad_pages"]
+        and not row["bad_queries"]
+        and "," not in row["dtype"]
+    )
+    return row
 
 
 def run_fusion(

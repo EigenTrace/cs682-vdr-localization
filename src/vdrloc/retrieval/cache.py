@@ -42,6 +42,12 @@ class EmbeddingCache:
             old = json.loads(path.read_text())
             for key in ("format", "family", "checkpoint", "max_num_visual_tokens", "dtype"):
                 if key in meta and key in old and meta[key] != old[key]:
+                    if key == "dtype":  # readers (e.g. localize, zoom) must never delete the cache
+                        raise ValueError(
+                            f"Embedding cache {self.root} was built with dtype={old[key]!r}, but "
+                            f"this run uses {meta[key]!r}. Rerun with --set dtype={old[key]} to use "
+                            "these embeddings. Do not delete a shared cache."
+                        )
                     raise ValueError(
                         f"Embedding cache {self.root} was built with {key}={old[key]!r}, "
                         f"but this run uses {meta[key]!r}. Use a different retriever name or delete the folder."

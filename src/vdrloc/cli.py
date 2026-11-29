@@ -133,6 +133,28 @@ def cmd_bench(args) -> None:
     )
 
 
+def cmd_check_cache(args) -> None:
+    from vdrloc.pipeline import check_cache
+
+    rows = [check_cache(c, s) for s in args.systems for c in resolve_corpora(args.corpora)]
+    _print_table(
+        [r | {"ok": "PASS" if r["ok"] else "FAIL"} for r in rows],
+        [
+            "system",
+            "corpus",
+            "pages",
+            "expected_pages",
+            "bad_pages",
+            "bad_queries",
+            "dtype",
+            "device",
+            "ok",
+        ],
+    )
+    if not all(r["ok"] for r in rows):
+        sys.exit(1)
+
+
 def cmd_fuse(args) -> None:
     from vdrloc.pipeline import run_fusion
 
@@ -359,6 +381,13 @@ def build_parser() -> argparse.ArgumentParser:
     retriever(s)
     s.add_argument("--pages", type=int, default=100, help="pages to time")
     s.set_defaults(func=cmd_bench)
+
+    s = sub.add_parser(
+        "check-cache", help="verify embedding caches (complete, no NaN, one dtype) before sharing"
+    )
+    corpora(s)
+    s.add_argument("--systems", nargs="+", required=True)
+    s.set_defaults(func=cmd_check_cache)
 
     s = sub.add_parser("fuse", help="reciprocal rank fusion of saved runs")
     corpora(s)
