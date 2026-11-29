@@ -21,7 +21,7 @@ from pathlib import Path
 
 import torch
 
-from vdrloc.retrieval.late_interaction import PageEmbedding
+from vdrloc.retrieval.late_interaction import PageEmbedding, check_finite
 
 FORMAT_VERSION = 1
 
@@ -40,7 +40,7 @@ class EmbeddingCache:
         meta = {"format": FORMAT_VERSION, **meta}
         if path.exists():
             old = json.loads(path.read_text())
-            for key in ("format", "family", "checkpoint", "max_num_visual_tokens"):
+            for key in ("format", "family", "checkpoint", "max_num_visual_tokens", "dtype"):
                 if key in meta and key in old and meta[key] != old[key]:
                     raise ValueError(
                         f"Embedding cache {self.root} was built with {key}={old[key]!r}, "
@@ -75,6 +75,8 @@ class EmbeddingCache:
         manifest, so encoding cost survives disconnects and resumed runs."""
         if len(ids) != len(embs):
             raise ValueError("ids and embeddings differ in length")
+        for i, e in zip(ids, embs):  # check what will be stored, i.e. after the fp16 cast
+            check_finite(e.embeddings.to(torch.float16), f"embedding of page {i}")
         name = f"shard_{len(self._manifest['shards']):05d}.pt"
         payload = {
             "ids": [int(i) for i in ids],
@@ -114,6 +116,8 @@ class EmbeddingCache:
         return torch.load(path, map_location="cpu", weights_only=True) if path.exists() else {}
 
     def save_queries(self, queries: dict[str, torch.Tensor]) -> None:
+        for text, emb in queries.items():
+            check_finite(emb.to(torch.float16), f"embedding of query {text[:60]!r}")
         tmp = self.root / "queries.pt.tmp"
         torch.save({k: v.to(torch.float16).cpu() for k, v in queries.items()}, tmp)
         os.replace(tmp, self.root / "queries.pt")

@@ -39,6 +39,12 @@ def topk_from_scores(
         raise ValueError(
             f"scores shape {tuple(scores.shape)} != ({len(query_ids)}, {len(doc_ids)})"
         )
+    if not bool(torch.isfinite(scores).all()):  # topk would rank NaN above every real score
+        bad = (~torch.isfinite(scores)).any(dim=0).nonzero().flatten().tolist()
+        raise ValueError(
+            f"scores contain NaN or inf for {len(bad)} document(s), e.g. "
+            f"{[doc_ids[j] for j in bad[:5]]}; check the embeddings (fp16 overflow?)"
+        )
     k = min(k, len(doc_ids))
     values, idx = torch.topk(scores.float(), k=k, dim=1)
     run: Run = {}

@@ -63,6 +63,8 @@ def build_retriever(cfg: dict[str, Any], corpus_name: str, use_cache: bool = Tru
                 "family": cfg["family"],
                 "checkpoint": encoder.checkpoint,
                 "max_num_visual_tokens": cfg.get("max_num_visual_tokens"),
+                # model precision: pages encoded in fp16 and bf16 must not share a cache
+                "dtype": str(encoder.dtype).removeprefix("torch."),
             }
         cache = EmbeddingCache(embeddings_dir(name, corpus_name), meta=meta) if use_cache else None
         return LateInteractionRetriever(

@@ -4,6 +4,18 @@ Newest first. When you change the plan, a default, or how a number is computed, 
 date, decision, why, who. This becomes the "Experimental setup" and "Limitations" material for the
 report.
 
+### 2026-11-28 · ColQwen2.5 must not run in fp16 on a T4 · C (Parthav)
+
+On a free Colab T4 (transformers 5.22.1, peft 0.20.0, colpali-engine 0.3.18), a ColQwen2.5 `dev`
+run in fp16 scored 10.69 nDCG@10 (V3 Table 1: 72.3). All 253 adapter modules had loaded. 9 of the
+1,360 cached page embeddings contained NaN / inf, and `torch.topk` ranks NaN above every real
+score, so broken pages take the top ranks of the affected queries without any error. Same 20
+queries over the same 164 pages: fp16 nDCG@10 0.571 with 2 broken pages, bf16 (emulated) 0.927
+with none (subset scores, not comparable with full-corpus numbers). Decisions: `dtype: auto` keeps
+bf16 on a T4; encoding, the embedding cache and ranking now raise on non-finite values; the cache
+records the model dtype and refuses to mix precisions. Do not use embeddings or runs made with
+ColQwen2.5 in fp16.
+
 ### 2026-11-19 · LoRA starter continues the released adapter · repo setup
 
 `vidore/colSmol-256M` (and `colqwen2.5-v0.2`) are LoRA adapters on `-base` models. The starter

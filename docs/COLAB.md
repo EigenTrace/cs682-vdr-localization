@@ -8,7 +8,7 @@ Real models need a GPU; we use Colab. Development and unit tests run on any lapt
 |---|---|---|---|
 | **L4** (Colab Pro) | 24 GB (≈22.5 usable) | yes | ColQwen2.5, ColPali, BGE-M3, zoom-in: the default |
 | A100 (Colab Pro, when available) | 40/80 GB | yes | same, faster; bigger `encode_batch` |
-| T4 (free) | 16 GB | **no** | ColSmol, BM25, BGE-M3, analysis. 3B models run in fp16 and may be unstable |
+| T4 (free) | 16 GB | emulated | ColSmol, BM25, BGE-M3, analysis. ColQwen2.5 **breaks in fp16** (NaN pages, see DECISIONS.md); `dtype: auto` uses emulated bf16, which is slower |
 
 Runtime → Change runtime type → L4. Check with `!nvidia-smi`. Rates recorded in March 2026: L4
 ≈1.7 compute units/hour; $10 buys 100 units (≈58 L4-hours). The whole project needs roughly

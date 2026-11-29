@@ -50,8 +50,8 @@ def resolve_device(device: str = "auto") -> torch.device:
 
 
 def resolve_dtype(dtype: str, device: torch.device) -> torch.dtype:
-    """``auto``: bf16 on CUDA GPUs that support it (L4, A100), fp16 on older ones (T4) and on Intel
-    XPUs, fp32 on CPU/MPS.
+    """``auto``: bf16 on CUDA GPUs where PyTorch supports it (L4, A100, and T4 by emulation),
+    fp16 on older CUDA GPUs and on Intel XPUs, fp32 on CPU/MPS.
 
     On an Arc A370M, ColSmol in fp16 stays closer to the fp32 CPU embeddings than bf16 does (min
     token cosine 0.9999 vs. 0.980), and fp32 does not fit in its 4 GB (see docs/DECISIONS.md).
@@ -59,10 +59,9 @@ def resolve_dtype(dtype: str, device: torch.device) -> torch.dtype:
     if dtype != "auto":
         return getattr(torch, dtype)
     if device.type == "cuda":
-        # Not torch.cuda.is_bf16_supported(): recent PyTorch counts emulated bf16, so it is True
-        # on a T4 (compute capability 7.5). Native bf16 starts with Ampere (8.0).
-        native_bf16 = torch.cuda.get_device_capability(device) >= (8, 0)
-        return torch.bfloat16 if native_bf16 else torch.float16
+        # True on a T4 too (PyTorch emulates bf16 there). That is slower than fp16 but needed:
+        # ColQwen2.5 in fp16 on a T4 produced NaN page embeddings (docs/DECISIONS.md).
+        return torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
     if device.type == "xpu":
         return torch.float16
     return torch.float32

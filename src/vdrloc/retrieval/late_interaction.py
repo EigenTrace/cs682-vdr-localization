@@ -27,6 +27,15 @@ from vdrloc.utils import batched, device_name, get_logger, resolve_device
 log = get_logger(__name__)
 
 
+def check_finite(tensor: torch.Tensor, what: str) -> None:
+    """Fail loudly on NaN / inf, which would otherwise corrupt rankings without any error."""
+    if not bool(torch.isfinite(tensor).all()):
+        raise ValueError(
+            f"{what} contains NaN or inf. The usual cause is fp16 overflow: rerun with "
+            "--set dtype=bfloat16 (or float32) and a fresh embedding cache."
+        )
+
+
 @dataclass
 class PageEmbedding:
     """Multi-vector embedding of one page (or crop).
@@ -50,6 +59,7 @@ class PageEmbedding:
         return tuple(self.grid_index.shape)  # type: ignore[return-value]
 
     def validate(self) -> None:
+        check_finite(self.embeddings, "page embedding")
         if self.embeddings.ndim != 2:
             raise ValueError("embeddings must be (L, D)")
         if self.grid_index.ndim != 2:
