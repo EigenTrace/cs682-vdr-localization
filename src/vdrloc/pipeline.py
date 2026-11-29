@@ -151,6 +151,7 @@ def run_bench(
         "corpus": corpus.name,
         "pages": n,
         "encode_batch": batch,
+        "low_vram": bool(getattr(encoder, "low_vram", False)),
         "device": device_name(device),
         "dtype": str(getattr(encoder, "dtype", "n/a")).removeprefix("torch."),
         "seconds": round(seconds, 2),

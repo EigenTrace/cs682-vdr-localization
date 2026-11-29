@@ -201,6 +201,8 @@ class LateInteractionRetriever:
         dtype = getattr(self.encoder, "dtype", None)
         if dtype is not None:
             info["dtype"] = str(dtype).removeprefix("torch.")
+        if getattr(self.encoder, "low_vram", False):
+            info["low_vram"] = True
         return info
 
     def index_cost(self) -> dict:
