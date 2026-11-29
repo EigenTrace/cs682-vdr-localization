@@ -16,6 +16,9 @@ Runtime → Change runtime type → L4. Check with `!nvidia-smi`. Rates recorded
 
 ## The shared workspace on Google Drive
 
+**Folder: [cs682-vdr](https://drive.google.com/drive/folders/1sLo24QjwYKP_fQY5sX_xd90yIHSJGgUo)** (owned by Member C). It is private: open the link and use
+*Request access* if you cannot see it yet.
+
 Encoding pages is the expensive step, so it happens **once** and everyone reuses the results.
 
 1. Member C creates a Drive folder `cs682-vdr` and shares it with the team (Editor).
