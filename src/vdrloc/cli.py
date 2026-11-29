@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gc
 import os
 import sys
 import tempfile
@@ -105,8 +106,10 @@ def cmd_retrieve(args) -> None:
             with_images=cfg.get("type") in ("late_interaction", "fake"),
             max_queries=args.max_queries,
         )
-        metrics, _ = run_retrieval(corpus, cfg, k=args.k)
-        rows.append(metrics)
+        # Keep the metrics only: holding on to the retriever would keep its model on the GPU while
+        # the next corpus loads a second copy.
+        rows.append(run_retrieval(corpus, cfg, k=args.k)[0])
+        gc.collect()
     _print_table(
         rows, ["corpus", "system", "n_queries", "ndcg@10", "recall@10", "mrr@10", "index_seconds"]
     )
