@@ -4,6 +4,18 @@ Newest first. When you change the plan, a default, or how a number is computed, 
 date, decision, why, who. This becomes the "Experimental setup" and "Limitations" material for the
 report.
 
+### 2026-11-29 · Embeddings on Drive for D and E · C (Parthav)
+
+`cs682-vdr/workspace/embeddings/{colqwen2_5,colpali,colsmol}/` (link in [COLAB.md](COLAB.md)) now
+holds the bf16 caches behind the `core` results below: 135 files, 5,677,996,834 bytes. They were
+uploaded with rclone. `rclone check` (MD5, local against Drive) reports 135 matching files and 0
+differences, and there are no duplicate paths. `vdrloc check-cache` was run on the local copies.
+
+- Read them only; do not delete or re-encode into the shared cache. On CPU or Mac, add
+  `--set dtype=bfloat16`. The link is view only, so write your outputs somewhere else.
+- Use code from `c/visual-retrieval-cost` until it is merged (loading ColPali needs its fix).
+- Do **not** use `embeddings/_old_t4_colqwen2_5/` (partial T4 cache) or `workspace/_invalid_fp16/`.
+
 ### 2026-11-29 · All three visual retrievers on `core` (RTX 5070 Laptop, bf16) · C (Parthav)
 
 12 runs, English queries (215 / 318 / 364 / 309). `vdrloc check-cache` passes for all 12 caches:

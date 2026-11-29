@@ -71,7 +71,7 @@ Code: `retrieval/late_interaction.py`, `retrieval/colpali.py`, `retrieval/cache.
 
 **Week 2**
 - [x] ColQwen2.5, ColSmol, ColPali on all core corpora. Record index time, embedding MB per page, query latency (all in `metrics.json`).
-- [ ] Hand embeddings to D and E (they only read them).
+- [x] Hand embeddings to D and E (they only read them). *(On Drive in `cs682-vdr/workspace/embeddings/`; see DECISIONS.md, 2026-11-29.)*
 
 **Stretch (only if the Week 2 checkpoint is met)**
 - [ ] `vdrloc train-lora --config configs/train/colsmol_lora.yaml` with `max_steps: 5` first; then a real run (start with ~4K examples).
