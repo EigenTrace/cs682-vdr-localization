@@ -24,6 +24,7 @@ from collections.abc import Sequence
 
 import torch
 from PIL import Image
+from torch import nn
 
 from vdrloc.retrieval.late_interaction import PageEmbedding
 from vdrloc.retrieval.offload import StagedModules, keep_embedding_on_cpu
@@ -56,6 +57,20 @@ def _classes(family: str):
     if family not in table:
         raise ValueError(f"Unknown family {family!r}; choose one of {list(table)}")
     return table[family]
+
+
+def drop_unused_output_head(model: nn.Module) -> None:
+    """Replace ColPali's text-generation head, whose output is never used, with a pass-through.
+
+    ColPali runs PaliGemma's generation model but reads only its hidden states. With transformers
+    5.x the head is not tied to the embedding table on load and stays on the ``meta`` device (no
+    data), so ``.to("cuda")`` fails. Dropping it cannot change the embeddings and saves computing
+    logits. Any other weight without data means the checkpoint did not load, which is an error.
+    """
+    model.model.lm_head = nn.Identity()
+    empty = [name for name, p in model.named_parameters() if p.is_meta]
+    if empty:
+        raise RuntimeError(f"{len(empty)} weight(s) were not loaded, e.g. {empty[:5]}")
 
 
 class ColEncoder:
@@ -101,6 +116,8 @@ class ColEncoder:
         self.low_vram = low_vram
         log.info("Loading %s on %s (%s)", self.checkpoint, self.device, self.dtype)
         self.model = model_cls.from_pretrained(self.checkpoint, torch_dtype=self.dtype).eval()
+        if family == "colpali":
+            drop_unused_output_head(self.model)
         if low_vram:
             self._stages = self._staged_modules()
         else:
@@ -114,6 +131,9 @@ class ColEncoder:
         if self.low_vram:
             return self._encode_images_staged(images)
         batch = self.processor.process_images(images)
+        # PaliGemma's processor adds labels that are all -100 (ignore every token). Passing them
+        # would make the model compute a training loss from the output head we dropped.
+        batch.pop("labels", None)
         out = self.model(**batch.to(self.device))  # (B, L, D), L2-normalized per token
         return [self._page_embedding(batch, i, out[i], image) for i, image in enumerate(images)]
 
