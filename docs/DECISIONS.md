@@ -4,6 +4,16 @@ Newest first. When you change the plan, a default, or how a number is computed, 
 date, decision, why, who. This becomes the "Experimental setup" and "Limitations" material for the
 report.
 
+### 2026-11-28 · ColSmol on `dev` rerun (RTX 5070, bf16) · C (Parthav)
+
+Full computer_science run (1,360 pages, 215 English queries): nDCG@10 0.6104, nDCG@5 0.5802,
+Recall@1/5/10 0.2519 / 0.5254 / 0.6490, MRR@10 0.7535. `check-cache`: 1,360 / 1,360 pages, no NaN /
+inf, one dtype (bfloat16). `encode_batch=1 page_batch=64`. Cost: 2.17 pages/s (627 s), 0.2825
+MB/page, median query latency 247 ms (103 ms encode + 143 ms scoring, 20 queries). The Intel fp16
+run below scored 0.6123, 0.002 higher: two GPUs and two precisions agree closely. This is a
+consistency check, not a comparison with a published number (we have none for ColSmol).
+`results/summary/retrieval.csv` now holds this RTX 5070 row in place of the Intel one.
+
 ### 2026-11-28 · ColQwen2.5 `dev` sanity check passes (RTX 5070, bf16) · C (Parthav)
 
 Full computer_science run (1,360 pages, 215 English queries): nDCG@10 0.7706, nDCG@5 0.7346,
