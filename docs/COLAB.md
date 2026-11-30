@@ -30,6 +30,23 @@ Encoding pages is the expensive step, so it happens **once** and everyone reuses
    `results/<corpus>/<their systems>`). Two sessions writing the same cache at once can corrupt the
    manifest.
 
+### Without Editor access: read the shared embeddings, write to your own folder
+
+The embeddings and your outputs do not have to live in the same place. `VDRLOC_EMBEDDINGS` points
+at the shared (view-only) embeddings; `VDRLOC_HOME` at a folder you own, where runs, metrics and
+figures go:
+
+```python
+os.environ["VDRLOC_EMBEDDINGS"] = "/content/drive/MyDrive/cs682-vdr/workspace/embeddings"  # read
+os.environ["VDRLOC_HOME"] = "/content/drive/MyDrive/vdr-mine"  # write
+```
+
+A complete cache is only read (`localize`, `zoom` and a repeated `retrieve` encode nothing), so
+view-only access is enough. Use the same `dtype` the cache was built with (bf16: `auto` on an L4 or
+A100; on a CPU add `--set dtype=bfloat16`). Member A then collects everyone's
+`results/<corpus>/<system>/` folders into one workspace for `vdrloc summarize` and `vdrloc table`
+(see `notebooks/a-integration.ipynb`).
+
 ## Setup cells (also in `notebooks/00_colab_quickstart.ipynb`)
 
 **1. A GitHub token, once.** The repo is private, so Colab needs a token to clone:

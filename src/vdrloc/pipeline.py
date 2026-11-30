@@ -36,7 +36,7 @@ from vdrloc.localization.baselines import (
 )
 from vdrloc.localization.geometry import peak_window
 from vdrloc.localization.metrics import DEFAULT_FRACTIONS, localize_pair, summarize
-from vdrloc.paths import figures_dir, results_dir, slug, workspace
+from vdrloc.paths import embeddings_root, figures_dir, results_dir, slug
 from vdrloc.retrieval.base import Run, read_trec, write_trec
 from vdrloc.retrieval.cache import EmbeddingCache
 from vdrloc.retrieval.factory import build_retriever
@@ -174,7 +174,7 @@ def check_cache(corpus_name: str, system: str) -> dict[str, Any]:
     Reads only the cache files, so it needs neither the model nor the dataset. ``expected_pages`` is
     ``None`` for corpora outside the registry (the synthetic one).
     """
-    root = workspace() / "embeddings" / slug(system) / corpus_name
+    root = embeddings_root() / slug(system) / corpus_name
     info = CORPORA.get(corpus_name)
     row: dict[str, Any] = {
         "system": system,
