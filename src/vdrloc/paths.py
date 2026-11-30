@@ -1,7 +1,7 @@
 """Where large files live.
 
 Everything big (Hugging Face cache, page embeddings, runs, figures) goes under one workspace folder,
-``$VDRLOC_HOME``. Locally it defaults to ``./workspace`` (git-ignored). On Colab, point it at a Google
+``$VDRLOC_HOME``. Page embeddings can live elsewhere: see :func:`embeddings_root`. Locally it defaults to ``./workspace`` (git-ignored). On Colab, point it at a Google
 Drive folder so embeddings survive a disconnected runtime::
 
     import os
@@ -29,9 +29,27 @@ def _subdir(*parts: str) -> Path:
     return path
 
 
+def embeddings_root() -> Path:
+    """Folder holding every embedding cache.
+
+    ``$VDRLOC_EMBEDDINGS`` if set, else ``$VDRLOC_HOME/embeddings``. Set it to read a cache you may
+    not write to (the team's view-only Drive folder) while your own outputs go to ``$VDRLOC_HOME``::
+
+        os.environ["VDRLOC_EMBEDDINGS"] = "/content/drive/MyDrive/cs682-vdr/workspace/embeddings"
+        os.environ["VDRLOC_HOME"] = "/content/drive/MyDrive/vdr-mine"   # writable
+
+    A complete cache is only read, never written (see ``EmbeddingCache``).
+    """
+    root = os.environ.get("VDRLOC_EMBEDDINGS")
+    return Path(root).expanduser() if root else workspace() / "embeddings"
+
+
 def embeddings_dir(retriever: str, corpus: str) -> Path:
     """Cached page/query embeddings for one retriever on one corpus."""
-    return _subdir("embeddings", slug(retriever), corpus)
+    path = embeddings_root() / slug(retriever) / corpus
+    if not path.is_dir():  # an existing (possibly read-only) cache folder is left untouched
+        path.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def results_dir(corpus: str, name: str) -> Path:

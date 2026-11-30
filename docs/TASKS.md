@@ -20,15 +20,15 @@ Names are placeholders until each member fills in the README team table.
 Code: `src/vdrloc/data/`, `src/vdrloc/eval/`, `.github/workflows/ci.yml`, `results/summary/`
 
 **Week 1 (by Nov 25)**
-- [ ] Run `vdrloc stats --corpora all`; put the table in `results/summary/data_stats.md` (feeds the report's Data section).
-- [ ] Spot-check 20 qrels by eye: do the boxes sit on the evidence? (`vdrloc overlay ... --method max` or plot boxes only.) Log anything odd in `docs/DECISIONS.md`.
-- [ ] Verify the corpora registry against the Hub for all 8 corpora (`pytest -m network`, plus loading each once).
+- [x] Run `vdrloc stats --corpora all`; put the table in `results/summary/data_stats.md` (feeds the report's Data section). *(Nov 30; `--markdown` writes it.)*
+- [x] Spot-check 20 qrels by eye: do the boxes sit on the evidence? (`vdrloc overlay ... --method max` or plot boxes only.) Log anything odd in `docs/DECISIONS.md`. *(Nov 30, `vdrloc audit-boxes`; see DECISIONS.md.)*
+- [x] Verify the corpora registry against the Hub for all 8 corpora (`pytest -m network`, plus loading each once). *(Nov 30: pages and English queries match for all 8.)*
 - [ ] Set up branch protection for `main` (see CONTRIBUTING) and create GitHub issues from this file.
 
 **Week 2 (by Dec 2)**
 - [ ] `vdrloc compare` tables for every system vs. BM25 on each core corpus (paired randomization test, 95% CI).
 - [ ] `vdrloc summarize --corpora core` → `results/summary/retrieval.csv`, `localization.csv`; keep them current.
-- [ ] Main results table (systems × corpora, nDCG@10 with significance markers) for slides and report.
+- [ ] Main results table (systems × corpora, nDCG@10 with significance markers) for slides and report. *(Tool ready: `vdrloc table`, run from `notebooks/a-integration.ipynb`.)*
 
 **Through Dec 15**
 - [ ] Integrate everyone's figures and tables; own the report skeleton (LaTeX template) and final edit.

@@ -12,6 +12,7 @@ from vdrloc.retrieval.fake import FakeEncoder
 def isolated_workspace(tmp_path, monkeypatch):
     """Every test writes into its own temporary $VDRLOC_HOME, never into ./workspace."""
     monkeypatch.setenv("VDRLOC_HOME", str(tmp_path / "workspace"))
+    monkeypatch.delenv("VDRLOC_EMBEDDINGS", raising=False)
     return tmp_path / "workspace"
 
 

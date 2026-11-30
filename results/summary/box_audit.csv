@@ -1,0 +1,5 @@
+corpus,relevant_pairs,pairs_with_boxes,boxes,two_annotators,invalid_boxes,out_of_page_boxes,landscape_pages,evidence_share_p10,evidence_share_median,evidence_share_p90
+computer_science,1049,1049,1616,0.1506,0,0,0,0.032,0.1375,0.4579
+finance_en,1461,1461,2982,0.2142,1,0,0,0.0244,0.1095,0.3501
+hr,1731,1728,2889,0.1626,2,0,32,0.0527,0.1793,0.503
+pharmaceuticals,1732,1731,2466,0.193,3,0,759,0.1444,0.5887,0.888

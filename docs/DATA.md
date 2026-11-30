@@ -63,11 +63,18 @@ Subsets are defined in `src/vdrloc/data/corpora.py`:
 
 Values you will see:
 
-- `score`: 1 = critically relevant, 2 = fully relevant. nDCG uses these grades as gains.
+- `score` (ViDoRe V3 paper, Table 23): 2 = fully relevant, "the page contains the complete
+  answer"; 1 = critically relevant, "facts or information required to answer the query, though
+  additional information is required"; 0 = not relevant (every page not listed). nDCG uses these
+  grades as gains.
 - `query_types` (multi-label): extractive, open-ended, compare-contrast, enumerative, multi-hop, boolean, numerical.
 - `query_format`: question, instruction, keyword.
 - `content_types` (multi-label, per relevant page): Text, Table, Infographic, Chart, Image, Other,
-  and rarely `N/A (If relevance score=0)`.
+  `Mixed` (Physics and Energy only), and rarely `N/A (If relevance score=0)`.
+
+Full counts per corpus: [`results/summary/data_stats.md`](../results/summary/data_stats.md). What the
+evidence boxes look like (size, annotators, odd boxes): [`results/summary/box_audit.csv`](../results/summary/box_audit.csv)
+and the 2026-11-30 entry in [DECISIONS.md](DECISIONS.md).
 
 Example (computer_science, query 0, *"Is a variable name starting with a digit allowed in Python…?"*):
 relevant page 157 with score 2, content type Text, one box from annotator 0 at
@@ -84,7 +91,11 @@ x 182–1506, y 666–821 on a 1700×2200 page.
 4. **V3 reference numbers.** Table 1 may average over query languages; our English-only numbers
    can differ by a few points. The finance columns are ambiguous (two "Fin." columns).
 5. **Box coordinates** are checked against page size at load time of each localization run; the
-   pipeline logs a warning if boxes extend past the page.
+   pipeline logs a warning if boxes extend past the page. The audit found none past the page in
+   `core`, and six zero-area boxes (stray clicks) that are harmless.
+6. **Evidence size differs a lot by corpus.** The median relevant page has 11–18% of its area
+   inside the evidence in C.S., HR and Finance, but 59% in Pharmaceuticals (mostly slides boxed as a
+   whole). Compare Dice per corpus.
 
 ## Training data (stretch goal only)
 

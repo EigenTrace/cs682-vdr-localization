@@ -140,6 +140,23 @@ vdrloc summarize --corpora core          # writes results/summary/retrieval.csv 
 git add results/summary/ && git commit -m "exp: update summary tables"
 ```
 
+`summarize` merges into the committed CSVs: rows for (corpus, system) pairs it did not recompute are
+kept, so members can summarize from their own workspaces one after another (`--replace` rewrites
+the files from scratch).
+
+The main results table (Member A) tests every row against a baseline on each corpus and writes
+`results/summary/main_table.{md,tex,csv}`:
+
+```bash
+vdrloc table --corpora core --baseline bm25 \
+  --systems bm25 bge_m3 colsmol colpali colqwen2_5 rrf_bge_m3+colqwen2_5
+```
+
+↑ / ↓ mark a significant gain / loss against the baseline (paired randomization test,
+Holm-corrected across the systems of each corpus, p < 0.05); bold is the best value in a column;
+"–" means that run is not in the workspace. `notebooks/a-integration.ipynb` first collects everyone's
+`results/` into one workspace, then runs this.
+
 ## Adding a new retriever or heatmap method
 
 - Retriever: implement `index(corpus)` and `search(queries, k) -> Run` (see

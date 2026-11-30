@@ -4,6 +4,46 @@ Newest first. When you change the plan, a default, or how a number is computed, 
 date, decision, why, who. This becomes the "Experimental setup" and "Limitations" material for the
 report.
 
+### 2026-11-30 · Data statistics and evidence-box audit · A (Linfeng)
+
+**Statistics** for all eight corpora are in `results/summary/data_stats.md`
+(`vdrloc stats --corpora all --markdown ...`). Pages and English queries match the registry for all
+eight; core = 7,725 pages, 1,206 English queries, 5,973 relevant (query, page) pairs, 9,953 boxes.
+Four pairs have no boxes (HR 3, Pharma 1) and are skipped by RQ1. Physics and Energy use one content
+type, `Mixed`, that the other corpora do not.
+
+**Box audit** on `core` (`vdrloc audit-boxes --corpora core --figures 20`, numbers in
+`results/summary/box_audit.csv`):
+
+| | C.S. | HR | Pharma. | Fin. (EN) |
+|---|---:|---:|---:|---:|
+| pairs with two annotators | 15% | 16% | 19% | 21% |
+| boxes outside the page | 0 | 0 | 0 | 0 |
+| zero-area boxes (stray clicks) | 0 | 2 | 3 | 1 |
+| relevant pages in landscape | 0 | 32 | 759 | 0 |
+| page share inside the evidence, median (p10–p90) | 13.8% (3–46) | 17.9% (5–50) | **58.9%** (14–89) | 11.0% (2–35) |
+
+By eye, 20 random pairs (5 per corpus, seed 0): every box sits on content that bears on the query,
+and the coordinates line up with the page image, so there is no scaling problem. What varies is
+granularity:
+
+- from one sentence (C.S. q174, Pharma. q2073) to a whole slide (Pharma. p885, p1148), half a page
+  (HR q127) or one page of a two-page spread (Pharma. q21);
+- boxes are hand-drawn and often loose by about one text line, and some include a nearby heading
+  or a paragraph that does not answer the question (C.S. q1199, HR q14, Fin. q160);
+- where two annotators boxed the same page they chose the same region with different extents
+  (HR q85), which supports scoring the best-matching annotator.
+
+**Consequences for RQ1:**
+
+1. Pharmaceuticals is mostly landscape slides whose box covers most of the slide. A predicted zone
+   of 20% of the page can reach at most Dice = 2·0.2 / (0.2 + 0.589) ≈ 0.51 against the median box
+   there, and the centre prior is strong. Report Dice per corpus, lead with `dice@oracle` (zone size
+   = the true evidence share), and do not average Dice over corpora without saying so.
+2. On C.S., HR and finance the median evidence covers 11–18% of the page, so the 10% zone is the
+   closest fixed setting.
+3. Zero-area boxes add nothing to the evidence masks and are left as they are.
+
 ### 2026-11-29 · Embeddings on Drive for D and E · C (Parthav)
 
 `cs682-vdr/workspace/embeddings/{colqwen2_5,colpali,colsmol}/` (link in [COLAB.md](COLAB.md)) now
