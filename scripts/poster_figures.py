@@ -24,6 +24,11 @@ SEQ = ["#9cc3f0", "#4f97e6", "#1b5fae"]  # one hue, light -> dark (weight 0.25, 
 plt.rcParams.update({"font.size": 11, "axes.edgecolor": MUTED, "text.color": INK})
 
 
+def _read(name: str) -> list[dict]:
+    with open(SUMMARY / name, newline="") as f:
+        return list(csv.DictReader(f))
+
+
 def _clean(ax) -> None:
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
@@ -33,7 +38,7 @@ def _clean(ax) -> None:
 def rq1(out: Path, corpus: str = "computer_science", system: str = "colsmol") -> None:
     rows = {
         r["heatmap"]: r
-        for r in csv.DictReader(open(SUMMARY / "localization.csv"))
+        for r in _read("localization.csv")
         if r["corpus"] == corpus and r["system"] == system
     }
     order = [
@@ -70,9 +75,7 @@ def rq1(out: Path, corpus: str = "computer_science", system: str = "colsmol") ->
 
 
 def rq3(out: Path, k: str = "10") -> None:
-    rows = [
-        r for r in csv.DictReader(open(SUMMARY / "zoom_dev_grid_colqwen2_5.csv")) if r["k"] == k
-    ]
+    rows = [r for r in _read("zoom_dev_grid_colqwen2_5.csv") if r["k"] == k]
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.75), dpi=400, sharey=True)
     for ax, strategy, title in zip(
         axes, ["peak_window", "top_cells"], ["Window around the peak", "Hottest cells"]
