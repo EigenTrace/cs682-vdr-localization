@@ -359,6 +359,17 @@ def run_localization(
 
 
 # --------------------------------------------------------------------------------------------------
+def zoom_system_name(base_system: str, zc, crop_cfg: dict[str, Any] | None = None) -> str:
+    """Result folder name of a zoom run. Defaults leave the name as before; other crop strategies
+    and crop encoders get a suffix so grid runs do not overwrite each other."""
+    name = f"{base_system}__zoom_{zc.mode}_k{zc.k}_f{zc.fraction:g}_w{zc.weight:g}"
+    if zc.crop_strategy != "peak_window" and zc.mode != "full":
+        name += f"_{zc.crop_strategy}"
+    if crop_cfg:
+        name += f"_crop-{crop_cfg.get('name', 'custom')}"
+    return name
+
+
 def run_zoom(
     corpus: CorpusData,
     cfg: dict[str, Any],
@@ -374,6 +385,9 @@ def run_zoom(
     retriever = _late_interaction(cfg, corpus.name, "zoom")
     base_system = base_system or retriever.name
     base_run = read_trec(results_dir(corpus.name, base_system) / "run.trec")
+    # The base run may cover more queries than were loaded (e.g. `vdrloc zoom --max-queries 50`
+    # on a full retrieval run): rerank only the loaded ones.
+    base_run = {q: s for q, s in base_run.items() if int(q) in corpus.queries}
     if max_queries is not None:
         base_run = {q: base_run[q] for q in sorted(base_run, key=int)[:max_queries]}
     top_pages = sorted(
@@ -392,9 +406,16 @@ def run_zoom(
     reranker = ZoomReranker(
         retriever.encoder, retriever.page_embedding, corpus.image, zc, crop_encoder
     )
+    t0 = time.perf_counter()
     new_run, details = reranker.rerank(base_run, q_embs)
+    rerank_seconds = time.perf_counter() - t0
+    cost = {
+        "rerank_seconds": round(rerank_seconds, 2),
+        "seconds_per_query": round(rerank_seconds / max(1, len(base_run)), 3),
+        "extra_encodings_per_query": round(len(details) / max(1, len(base_run)), 2),
+    }
 
-    name = f"{base_system}__zoom_{zc.mode}_k{zc.k}_f{zc.fraction:g}_w{zc.weight:g}"
+    name = zoom_system_name(base_system, zc, crop_cfg)
     sub = CorpusData(
         corpus.name,
         corpus.pages,
@@ -405,7 +426,7 @@ def run_zoom(
         sub,
         name,
         new_run,
-        {"base_system": base_system, "zoom": reranker.config_dict()},
+        {"base_system": base_system, **cost, "zoom": reranker.config_dict()},
         {
             "type": "zoom",
             "retriever": cfg,

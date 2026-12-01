@@ -66,3 +66,17 @@ def test_smoke_command_end_to_end(isolated_workspace):
     main(["smoke", "--workspace", str(isolated_workspace)])
     assert (results_dir("synthetic", "fake") / "localization_summary.json").exists()
     assert (results_dir("synthetic", "bm25") / "run.trec").exists()
+
+
+def test_zoom_on_fewer_queries_than_the_base_run(corpus):
+    # `vdrloc zoom --max-queries N` loads N queries but reranks a full retrieval run.
+    from dataclasses import replace
+
+    from vdrloc.pipeline import run_retrieval, run_zoom
+
+    fake = {"name": "fake", "type": "fake", "grid": [16, 12], "dim": 64}
+    run_retrieval(corpus, fake, k=5)
+    keep = sorted(corpus.queries)[:2]
+    sub = replace(corpus, queries={q: corpus.queries[q] for q in keep})
+    metrics = run_zoom(sub, fake, {"k": 3, "weight": 0.5})
+    assert metrics["n_queries"] == 2

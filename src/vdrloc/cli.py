@@ -326,13 +326,112 @@ def cmd_zoom(args) -> None:
         "pad": args.pad,
         "min_side": args.min_side,
         "method": args.method,
+        "crop_strategy": args.crop_strategy,
+        "encode_batch": args.encode_batch,
         "seed": args.seed,
     }
     rows = [
         run_zoom(_load(n, max_queries=args.max_queries), cfg, zoom, args.base_system, crop_cfg)
         for n in resolve_corpora(args.corpora)
     ]
-    _print_table(rows, ["corpus", "system", "ndcg@10", "recall@10", "mrr@10"])
+    _print_table(rows, ["corpus", "system", "ndcg@10", "recall@10", "mrr@10", "seconds_per_query"])
+
+
+def _write_csv(rows: list[dict], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cols = list(dict.fromkeys(c for r in rows for c in r))
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=cols)
+        w.writeheader()
+        w.writerows(rows)
+    print(f"wrote {path} ({len(rows)} rows)")
+
+
+def cmd_zoom_grid(args) -> None:
+    """k x weight sweep of saved zoom runs (no GPU), and optionally save the best cell."""
+    from vdrloc.paths import workspace
+    from vdrloc.rerank.analysis import best_cell, materialize, zoom_grid
+    from vdrloc.utils import read_json
+
+    rows = []
+    for n in resolve_corpora(args.corpora):
+        # default: every zoom run that was encoded (not one saved by zoom-materialize)
+        systems = args.systems or sorted(
+            p.parent.name
+            for p in (workspace() / "results" / n).glob("*__zoom_*/zoom_details.jsonl")
+            if "derived_from" not in read_json(p.parent / "metrics.json")
+        )
+        corpus = _load(n, with_images=False)
+        grid = zoom_grid(corpus, systems, args.weights, args.ks)
+        rows += grid
+        if args.save_best and grid:
+            best = best_cell(grid)
+            materialize(corpus, best["source_run"], best["k"], best["weight"])
+            print(
+                f"{n}: best = {best['source_run']} k={best['k']} w={best['weight']} "
+                f"nDCG@10 {best['ndcg@10']} (base {best['base_ndcg@10']}, p={best['p_value']})"
+            )
+    _print_table(
+        rows,
+        [
+            "corpus",
+            "mode",
+            "crop_strategy",
+            "fraction",
+            "k",
+            "weight",
+            "ndcg@10",
+            "diff",
+            "p_value",
+        ],
+    )
+    if rows and args.out:
+        _write_csv(rows, Path(args.out))
+
+
+def cmd_zoom_materialize(args) -> None:
+    from vdrloc.rerank.analysis import materialize
+
+    for n in resolve_corpora(args.corpora):
+        m = materialize(_load(n, with_images=False), args.system, args.k, args.weight)
+        print(f"{n}: {m['system']} nDCG@10 = {m['ndcg@10']:.4f}")
+
+
+def cmd_zoom_report(args) -> None:
+    from vdrloc.rerank.analysis import zoom_report
+
+    rows = []
+    for n in resolve_corpora(args.corpora):
+        rows += zoom_report(
+            _load(n, with_images=False), args.baseline, args.systems, args.groups, seed=args.seed
+        )
+    _print_table(
+        rows,
+        [
+            "corpus",
+            "system",
+            "group",
+            "n",
+            "mean_a",
+            "mean_b",
+            "mean_diff",
+            "ci_low",
+            "ci_high",
+            "p_value",
+        ],
+    )
+    if rows and args.out:
+        _write_csv(rows, Path(args.out))
+
+
+def cmd_zoom_figure(args) -> None:
+    from vdrloc.viz.zoom import zoom_figure
+
+    corpus = _load(args.corpus)
+    out, picks = zoom_figure(corpus, _cfg(args), args.system, args.n, args.out)
+    for p in picks:
+        print(f"q{p['query_id']} p{p['corpus_id']}: rank {p['rank_before']} -> {p['rank_after']}")
+    print(f"Saved {out}")
 
 
 def cmd_overlay(args) -> None:
@@ -598,8 +697,43 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--min-side", type=float, default=0.25)
     s.add_argument("--mode", choices=["attribution", "random", "full"], default="attribution")
     s.add_argument("--method", default="argmax")
+    s.add_argument("--crop-strategy", choices=["peak_window", "top_cells"], default="peak_window")
+    s.add_argument("--encode-batch", type=int, default=4, help="crops encoded per batch")
     s.add_argument("--max-queries", type=int)
     s.set_defaults(func=cmd_zoom)
+
+    s = sub.add_parser("zoom-grid", help="k x weight sweep of saved zoom runs, no GPU (RQ3)")
+    corpora(s)
+    s.add_argument("--systems", nargs="*", help="saved zoom runs (default: every one found)")
+    s.add_argument("--weights", nargs="+", type=float, default=[0.25, 0.5, 1.0])
+    s.add_argument("--ks", nargs="+", type=int, default=[5, 10])
+    s.add_argument("--save-best", action="store_true", help="save the best attribution cell")
+    s.add_argument("--out", default="results/summary/zoom_dev_grid.csv")
+    s.set_defaults(func=cmd_zoom_grid)
+
+    s = sub.add_parser("zoom-materialize", help="save one (k, weight) of a saved zoom run")
+    corpora(s)
+    s.add_argument("--system", required=True)
+    s.add_argument("--k", type=int, required=True)
+    s.add_argument("--weight", type=float, required=True)
+    s.set_defaults(func=cmd_zoom_materialize)
+
+    s = sub.add_parser("zoom-report", help="significance overall and on Table / Chart queries")
+    corpora(s)
+    s.add_argument("--baseline", required=True)
+    s.add_argument("--systems", nargs="+", required=True)
+    s.add_argument("--groups", nargs="*", default=["Table", "Chart"])
+    s.add_argument("--seed", type=int, default=0)
+    s.add_argument("--out", default="results/summary/zoom_report.csv")
+    s.set_defaults(func=cmd_zoom_report)
+
+    s = sub.add_parser("zoom-figure", help="page, heatmap, crop and rank change for N examples")
+    retriever(s)
+    s.add_argument("--corpus", required=True)
+    s.add_argument("--system", required=True, help="saved zoom run")
+    s.add_argument("--n", type=int, default=3)
+    s.add_argument("--out")
+    s.set_defaults(func=cmd_zoom_figure)
 
     s = sub.add_parser("overlay", help="draw one heatmap with its evidence boxes")
     retriever(s)
