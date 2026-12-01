@@ -45,6 +45,10 @@ results/summary/*
 !results/summary/*.csv
 !results/summary/*.json
 !results/summary/*.md
+!results/summary/*.tex
+!results/summary/figures/
+results/summary/figures/*
+!results/summary/figures/*.png
 
 # Secrets
 .env
