@@ -1,0 +1,119 @@
+"""Poster figures from the committed summaries (Member A).
+
+    python scripts/poster_figures.py --out poster/figures
+
+- rq1_localization.png : pointing and Dice@oracle, model vs. baselines, with V3 reference lines
+- rq3_zoom_dev.png     : change in nDCG@10 from zoom-in vs. crop size and weight (dev, ColQwen2.5)
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+SUMMARY = Path("results/summary")
+INK, MUTED, GRID = "#191919", "#666666", "#e6e6e6"
+BLUE = "#257de0"
+SEQ = ["#9cc3f0", "#4f97e6", "#1b5fae"]  # one hue, light -> dark (weight 0.25, 0.5, 1.0)
+plt.rcParams.update({"font.size": 11, "axes.edgecolor": MUTED, "text.color": INK})
+
+
+def _clean(ax) -> None:
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.tick_params(length=0)
+
+
+def rq1(out: Path, corpus: str = "computer_science", system: str = "colsmol") -> None:
+    rows = {
+        r["heatmap"]: r
+        for r in csv.DictReader(open(SUMMARY / "localization.csv"))
+        if r["corpus"] == corpus and r["system"] == system
+    }
+    order = [
+        ("argmax", "ColSmol heatmap"),
+        ("baseline_ocr", "OCR word match"),
+        ("baseline_center", "Page centre"),
+        ("baseline_random", "Random"),
+    ]
+    order = [(k, label) for k, label in order if k in rows]
+    fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.6), dpi=400)
+    for ax, metric, title in zip(
+        axes, ["pointing", "dice@oracle"], ["Pointing (hit rate)", "Dice of the hottest zone"]
+    ):
+        vals = [float(rows[k][metric]) for k, _ in order]
+        colors = [BLUE if k == "argmax" else "#b5b5b5" for k, _ in order]
+        y = range(len(order))[::-1]
+        ax.barh(list(y), vals, color=colors, height=0.6, zorder=2)
+        for yi, v in zip(y, vals):
+            ax.text(v + 0.01, yi, f"{v:.2f}", va="center", fontsize=10, color=INK)
+        ax.set_yticks(list(y), [label for _, label in order])
+        ax.set_xlim(0, 0.75)
+        ax.set_title(title, loc="left", fontsize=12)
+        ax.grid(axis="x", color=GRID, zorder=0)
+        _clean(ax)
+        if metric == "dice@oracle":
+            ax.axvline(0.602, color=MUTED, ls="--", lw=1, zorder=1)
+            ax.text(0.59, 0.4, "humans\n(V3)", ha="right", va="center", fontsize=9, color=MUTED)
+            ax.axvspan(0.065, 0.089, color="#f2a600", alpha=0.25, lw=0, zorder=1)
+            ax.set_ylim(-0.95, len(order) - 0.5)
+            ax.text(0.095, -0.68, "VLM boxes (V3)", ha="left", va="center", fontsize=9, color=MUTED)
+    fig.tight_layout()
+    fig.savefig(out / "rq1_localization.png")
+    plt.close(fig)
+
+
+def rq3(out: Path, k: str = "10") -> None:
+    rows = [
+        r for r in csv.DictReader(open(SUMMARY / "zoom_dev_grid_colqwen2_5.csv")) if r["k"] == k
+    ]
+    fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.75), dpi=400, sharey=True)
+    for ax, strategy, title in zip(
+        axes, ["peak_window", "top_cells"], ["Window around the peak", "Hottest cells"]
+    ):
+        for color, w in zip(SEQ, ["0.25", "0.5", "1.0"]):
+            pts = sorted(
+                (float(r["fraction"]), 100 * float(r["diff"]))
+                for r in rows
+                if r["crop_strategy"] == strategy and r["weight"] == w
+            )
+            ax.plot(
+                [p[0] for p in pts],
+                [p[1] for p in pts],
+                "-o",
+                color=color,
+                lw=2,
+                ms=6,
+                label=f"w = {w}",
+            )
+        ax.axhline(0, color=MUTED, lw=1)
+        ax.set_xticks([0.05, 0.1, 0.2], ["5%", "10%", "20%"])
+        ax.set_xlabel("crop size (share of the page)")
+        ax.set_title(title, loc="left", fontsize=12)
+        ax.grid(axis="y", color=GRID)
+        _clean(ax)
+    axes[0].set_ylabel("Δ nDCG@10 (points)")
+    axes[1].legend(frameon=False, loc="lower right")
+    fig.tight_layout()
+    fig.savefig(out / "rq3_zoom_dev.png")
+    plt.close(fig)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="poster/figures")
+    out = Path(ap.parse_args().out)
+    out.mkdir(parents=True, exist_ok=True)
+    rq1(out)
+    rq3(out)
+    print("wrote", *sorted(p.name for p in out.glob("*.png")))
+
+
+if __name__ == "__main__":
+    main()
