@@ -43,18 +43,18 @@ Depends on: nothing (start immediately). Others depend on A's loader and metrics
 Code: `retrieval/bm25.py`, `retrieval/dense_text.py`, `retrieval/fusion.py`, `localization/baselines.py` (OCR)
 
 **Week 1**
-- [ ] BM25 on all core corpora (CPU): `vdrloc retrieve --corpora core --retriever configs/retrievers/bm25.yaml`.
-- [ ] BGE-M3 on core (GPU): `--retriever configs/retrievers/bge_m3.yaml`. Check truncation: how many pages exceed `max_length` tokens? Try 2048 if many do.
-- [ ] Check empty-markdown pages: how many, and which content types? (They are invisible to text retrievers, an RQ2 talking point.)
+- [x] BM25 on all core corpora (CPU): `vdrloc retrieve --corpora core --retriever configs/retrievers/bm25.yaml`.
+- [x] BGE-M3 on core (GPU): `--retriever configs/retrievers/bge_m3.yaml`. Check truncation: how many pages exceed `max_length` tokens? Try 2048 if many do.
+- [x] Check empty-markdown pages: how many, and which content types? (They are invisible to text retrievers, an RQ2 talking point.)
 
 **Week 2**
-- [ ] RRF of best text run + best visual run: `vdrloc fuse --corpora core --systems bge_m3 colqwen2_5` (and with BM25).
-- [ ] RQ2 analysis: nDCG@10 by content type and query type for text vs. visual vs. fused (`metrics.json` → `ndcg@10_by_content_type`). Which types does fusion fix?
-- [ ] OCR word-match localization baseline for D: install Tesseract on Colab, run `vdrloc localize ... --baselines center random ocr` on `dev`.
+- [x] RRF of best text run + best visual run: `vdrloc fuse --corpora core --systems bge_m3 colqwen2_5` (and with BM25).
+- [x] RQ2 analysis: nDCG@10 by content type and query type for text vs. visual vs. fused (`metrics.json` → `ndcg@10_by_content_type`). Which types does fusion fix?
+- [x] OCR word-match localization baseline for D: install Tesseract on Colab, run `vdrloc localize ... --baselines center random ocr` on `dev`.
 
 **Presentation / report**
-- [ ] RQ2 figure: grouped bars of nDCG@10 per content type (text / visual / fused).
-- [ ] 10 qualitative examples where text and visual retrievers disagree.
+- [x] RQ2 figure: grouped bars of nDCG@10 per content type (text / visual / fused).
+- [x] 10 qualitative examples where text and visual retrievers disagree.
 
 Depends on: C's visual runs for fusion (Week 2).
 
