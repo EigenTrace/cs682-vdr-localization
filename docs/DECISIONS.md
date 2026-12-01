@@ -4,6 +4,43 @@ Newest first. When you change the plan, a default, or how a number is computed, 
 date, decision, why, who. This becomes the "Experimental setup" and "Limitations" material for the
 report.
 
+### 2026-12-01 · Core retrieval results integrated (RQ2) · A (Linfeng)
+
+**Sources.** C's per-query results come from `cs682-vdr/workspace/member_c_core_results_rtx5070_bf16.zip`;
+their means match the committed `retrieval.csv` for all 12 runs. B's BM25 and BGE-M3 runs come from
+the `cs682-vdr-member-b` Drive folder; B's BM25 equals A's independent run to four decimals. A
+computed the fusion runs with `vdrloc fuse` from those run files. Tables:
+[`main_table.md`](../results/summary/main_table.md) (against BM25),
+[`vs_colqwen2_5.md`](../results/summary/vs_colqwen2_5.md) and
+[`vs_colsmol.md`](../results/summary/vs_colsmol.md) (does fusion beat the visual run alone?), and
+[`rq2_by_content_type.csv`](../results/summary/rq2_by_content_type.csv) with
+`results/summary/figures/rq2_by_content_type.png` (`scripts/rq2_content_types.py`).
+
+**Findings** (nDCG@10 × 100, mean of C.S., HR, Pharma., Fin. (EN); significance from a paired
+randomization test, Holm-corrected per corpus):
+
+1. ColQwen2.5 beats BM25 significantly on all four corpora (65.5 vs 54.9). ColPali beats it on C.S.
+   and Pharma. but loses on Fin. (45.6 vs 50.7). ColSmol ties it (54.9).
+2. BGE-M3 is below BM25 (51.2), significantly on Fin. (41.4). B's truncation count explains part
+   of this: 44% of Fin. pages and 23% of HR pages exceed BGE-M3's 1,024 tokens. B's 2,048-token run
+   exists only for C.S., where 1.8% of pages exceed it and the score barely moves (63.4 → 63.7).
+   **Open:** run `bge_m3_2048` on `finance_en` and `hr`.
+3. Equal-weight RRF *hurts* the strong visual retriever. RRF(BM25, ColQwen2.5) scores 63.7 vs 65.5,
+   significantly worse on C.S.; RRF(BGE-M3, ColQwen2.5) is significantly worse on C.S., HR and Fin.
+   It *helps* the weak one: RRF(BGE-M3, ColSmol) +1.9, significant on C.S. and Pharma.
+4. By content type (pooled over core; a query counts for every type among its relevant pages),
+   ColQwen2.5's gain over BM25 is largest on tables (+13.4) and about +10 on text, charts,
+   infographics and images. Text retrieval wins on no content type.
+5. Pages with empty extracted text are 0–1.1% of each corpus and none is relevant to any query, so
+   "invisible to text retrievers" does not drive the gap in V3.
+
+**RQ1 preview** (B's dev run for the OCR baseline: ColSmol on C.S., all 1,049 pairs, now in
+`localization.csv`). Pointing: argmax 0.459, max 0.470, centre 0.339, random 0.213, OCR word match
+**0.588**. Dice@oracle: argmax 0.281, centre **0.314**, random 0.202, OCR 0.271. ColSmol's heatmap
+finds the evidence more often than chance or the page centre, but less often than plain word
+matching, and its zone overlaps the evidence no better than a centred box. For scale, V3 reports
+zone F1 of 0.065–0.089 for VLM-drawn boxes and 0.602 between humans.
+
 ### 2026-11-30 · Data statistics and evidence-box audit · A (Linfeng)
 
 **Statistics** for all eight corpora are in `results/summary/data_stats.md`

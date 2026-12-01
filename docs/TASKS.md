@@ -26,9 +26,9 @@ Code: `src/vdrloc/data/`, `src/vdrloc/eval/`, `.github/workflows/ci.yml`, `resul
 - [ ] Set up branch protection for `main` (see CONTRIBUTING) and create GitHub issues from this file.
 
 **Week 2 (by Dec 2)**
-- [ ] `vdrloc compare` tables for every system vs. BM25 on each core corpus (paired randomization test, 95% CI).
-- [ ] `vdrloc summarize --corpora core` → `results/summary/retrieval.csv`, `localization.csv`; keep them current.
-- [ ] Main results table (systems × corpora, nDCG@10 with significance markers) for slides and report. *(Tool ready: `vdrloc table`, run from `notebooks/a-integration.ipynb`.)*
+- [x] `vdrloc compare` tables for every system vs. BM25 on each core corpus (paired randomization test, 95% CI). *(Dec 1: in `vdrloc table`, `results/summary/main_table.csv` has every p-value and CI.)*
+- [x] `vdrloc summarize --corpora core` → `results/summary/retrieval.csv`, `localization.csv`; keep them current. *(Dec 1: B + C + fusion; keep updating.)*
+- [x] Main results table (systems × corpora, nDCG@10 with significance markers) for slides and report. *(Dec 1: `results/summary/main_table.{md,tex,csv}`.)*
 
 **Through Dec 15**
 - [ ] Integrate everyone's figures and tables; own the report skeleton (LaTeX template) and final edit.
