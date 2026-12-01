@@ -1,0 +1,7 @@
+corpus,system,baseline,group,metric,n,mean_diff,p_value,ci_low,ci_high,mean_a,mean_b
+computer_science,colsmol__zoom_attribution_k10_f0.2_w0.25,colsmol,all,ndcg@10,215,0.0033,0.376,-0.0033,0.0105,0.6125,0.6157
+computer_science,colsmol__zoom_attribution_k10_f0.2_w0.25,colsmol,Table,ndcg@10,77,-0.0017,0.7554,-0.0115,0.0086,0.5432,0.5415
+computer_science,colsmol__zoom_attribution_k10_f0.2_w0.25,colsmol,Chart,ndcg@10,10,0.0136,0.1805,0.0,0.0378,0.4803,0.494
+computer_science,colsmol__zoom_random_k10_f0.2_w0.25,colsmol,all,ndcg@10,215,-0.0036,0.4814,-0.0134,0.0062,0.6125,0.6088
+computer_science,colsmol__zoom_random_k10_f0.2_w0.25,colsmol,Table,ndcg@10,77,-0.0174,0.016,-0.0328,-0.0039,0.5432,0.5258
+computer_science,colsmol__zoom_random_k10_f0.2_w0.25,colsmol,Chart,ndcg@10,10,0.0126,0.0605,0.0035,0.0233,0.4803,0.493

@@ -107,20 +107,40 @@ start before the whole corpus is encoded.
 ## RQ3: zoom-in reranking (Member E)
 
 ```bash
-# tune on dev only
-vdrloc zoom --corpora dev --retriever configs/retrievers/colqwen2_5.yaml --k 10 --fraction 0.1 --weight 0.5
-# controls at the chosen setting
-vdrloc zoom --corpora dev --retriever configs/retrievers/colqwen2_5.yaml --mode random  --k 10 --fraction 0.1 --weight 0.5
-vdrloc zoom --corpora dev --retriever configs/retrievers/colqwen2_5.yaml --mode full \
-    --crop-retriever configs/retrievers/colqwen2_5_hires.yaml --k 10 --weight 0.5
-# frozen setting on held-out corpora, then test against the base run
-vdrloc zoom --corpora core_test --retriever configs/retrievers/colqwen2_5.yaml --k 10 --fraction 0.1 --weight 0.5
-vdrloc compare --corpora core_test --baseline colqwen2_5 --systems colqwen2_5__zoom_attribution_k10_f0.1_w0.5
+R=configs/retrievers/colqwen2_5.yaml
+# 1. tune on dev only: encode crops once per (crop strategy, fraction) at k=10 ...
+for s in peak_window top_cells; do for f in 0.05 0.1 0.2; do
+  vdrloc zoom --corpora dev --retriever $R --k 10 --weight 0.5 --fraction $f --crop-strategy $s
+done; done
+# ... then sweep k x weight offline (no GPU) and save the best attribution cell as its own run
+vdrloc zoom-grid --corpora dev --systems <the six runs above> --save-best \
+    --out results/summary/zoom_dev_grid_colqwen2_5.csv
+# 2. controls at the chosen setting (here: top_cells, f=0.2, k=10, w=0.5)
+vdrloc zoom --corpora dev --retriever $R --mode random --crop-strategy top_cells --fraction 0.2 --k 10 --weight 0.5
+vdrloc zoom --corpora dev --retriever $R --mode full --crop-retriever configs/retrievers/colqwen2_5_hires.yaml --k 10 --weight 0.5
+# 3. significance overall and on Table / Chart queries; qualitative figure
+vdrloc zoom-report --corpora dev --baseline colqwen2_5 --systems <zoom run> <controls>
+vdrloc zoom-figure --corpus computer_science --retriever $R --system <zoom run> --n 3
+# 4. frozen setting on held-out corpora, same report
+vdrloc zoom --corpora core_test --retriever $R --crop-strategy top_cells --fraction 0.2 --k 10 --weight 0.5
 ```
 
+On Unity the same steps are scripted in `scripts/unity/`: `zoom_grid_dev.sbatch` (step 1, array
+job), `zoom_select_dev.sbatch` (steps 1b–3, picks the setting from the grid CSV),
+`zoom_core_test.sbatch` (step 4 + report, re-picks the same setting from dev only). Choose the
+retriever with `sbatch --export=ALL,R=<retriever yaml>`; ColSmol is the default.
+
 `new_score = base_score + weight × MaxSim(query, crop)` for the top k pages; the crop is a window
-covering `fraction` of the page around the peak of the smoothed heatmap (padded, at least
-`min_side` of each page side). Cost: k extra page encodings per query; report it.
+covering `fraction` of the page around the peak of the smoothed heatmap (`peak_window`) or the
+bounding box of the top `fraction` of cells (`top_cells`), padded and at least `min_side` of each
+page side. Crop scores do not depend on `weight`, and the top-k crops of a smaller k are a prefix of
+a larger k's, so `zoom-grid` derives every (k, weight) cell exactly from one k=10 run
+(`zoom_details.jsonl`). Cost: k extra page encodings per query; `metrics.json` records
+`extra_encodings_per_query` and `seconds_per_query`.
+
+Outputs: `results/summary/zoom_dev_grid[_<retriever>].csv` (grid with paired tests vs. the base
+run), `zoom_dev_report[_<retriever>].csv`, `zoom_core_test_report_<retriever>_<corpus>.csv`, and
+`$VDRLOC_HOME/figures/computer_science/<zoom run>/zoom_examples.png`. ColSmol files have no suffix.
 
 ## Stretch: LoRA fine-tune (Member C)
 

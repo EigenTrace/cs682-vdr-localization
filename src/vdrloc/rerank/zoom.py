@@ -105,6 +105,24 @@ def crop_image(image: Image.Image, box: Box) -> Image.Image:
     return out
 
 
+def combine_scores(
+    base_scores: dict[str, float], crop_scores: dict[str, float], weight: float, k: int
+) -> dict[str, float]:
+    """Rerank one query: ``base + weight * crop`` for the top ``k`` base pages, the rest below.
+
+    ``crop_scores`` must cover the top ``k`` pages; extra entries are ignored. Because the top-k
+    crops of a smaller k are a prefix of a larger k's, one run at k=10 gives every k <= 10 and
+    every weight offline (see :mod:`vdrloc.rerank.analysis`).
+    """
+    order = ranked(base_scores)
+    top, rest = order[:k], order[k:]
+    out = {d: base_scores[d] + weight * crop_scores[d] for d in top}
+    floor = min(out.values()) if out else 0.0
+    for i, d in enumerate(rest):
+        out[d] = floor - 1.0 - i * 1e-6
+    return out
+
+
 class ZoomReranker:
     def __init__(
         self,
@@ -151,19 +169,15 @@ class ZoomReranker:
         for qid_str, scores in base_run.items():
             qid = int(qid_str)
             q = query_embs[qid]
-            order = ranked(scores)
-            top, rest = order[: self.cfg.k], order[self.cfg.k :]
+            top = ranked(scores)[: self.cfg.k]
             boxes = {d: self.crop_box(q, int(d)) for d in top}
             crop_scores: dict[str, float] = {}
             for chunk in batched(top, self.cfg.encode_batch):
                 crops = [crop_image(self.image_loader(int(d)), boxes[d]) for d in chunk]
                 for d, emb in zip(chunk, self.crop_encoder.encode_images(crops)):
                     crop_scores[d] = maxsim(q, emb.embeddings)
-            combined = {d: scores[d] + self.cfg.weight * crop_scores[d] for d in top}
-            new_run[qid_str] = dict(combined)
-            floor = min(combined.values()) if combined else 0.0
-            for i, d in enumerate(rest):
-                new_run[qid_str][d] = floor - 1.0 - i * 1e-6
+            new_run[qid_str] = combine_scores(scores, crop_scores, self.cfg.weight, self.cfg.k)
+            combined = new_run[qid_str]
             for d in top:
                 details.append(
                     {

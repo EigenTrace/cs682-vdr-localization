@@ -107,17 +107,17 @@ Depends on: C's embeddings (can start on `dev` with ColSmol right away).
 Code: `src/vdrloc/rerank/`
 
 **Week 1**
-- [ ] Read `rerank/zoom.py` and run it on the synthetic corpus (`vdrloc smoke`, then the zoom tests).
-- [ ] First real run on `dev` with ColSmol: `vdrloc zoom --corpora dev --retriever configs/retrievers/colsmol.yaml --max-queries 50`.
-- [ ] Measure the cost: extra page encodings per query (= k) and seconds per query.
+- [x] Read `rerank/zoom.py` and run it on the synthetic corpus (`vdrloc smoke`, then the zoom tests).
+- [x] First real run on `dev` with ColSmol: `vdrloc zoom --corpora dev --retriever configs/retrievers/colsmol.yaml --max-queries 50`.
+- [x] Measure the cost: extra page encodings per query (= k) and seconds per query.
 
 **Week 2 (tune on `dev` = computer_science ONLY)**
-- [ ] Grid search with ColQwen2.5: `weight` in {0.25, 0.5, 1.0}, `fraction` in {0.05, 0.1, 0.2}, `k` in {5, 10}, both crop strategies. Keep a table in `results/summary/zoom_dev_grid.csv`.
+- [x] Grid search with ColQwen2.5: `weight` in {0.25, 0.5, 1.0}, `fraction` in {0.05, 0.1, 0.2}, `k` in {5, 10}, both crop strategies. Keep a table in `results/summary/zoom_dev_grid.csv`. Done offline from one k=10 run per (strategy, fraction): `vdrloc zoom-grid`.
 - [ ] Controls at the chosen setting: `--mode random`, and `--mode full --crop-retriever configs/retrievers/colqwen2_5_hires.yaml`.
 
 **Presentation / report**
 - [ ] Best setting on `core_test` (hr, pharmaceuticals, finance_en) with significance vs. the base run, overall and for Table / Chart pages.
-- [ ] Figure: page, heatmap, chosen crop, and the rank change for 3 examples.
+- [x] Figure: page, heatmap, chosen crop, and the rank change for 3 examples.
 
 Depends on: C's ColQwen2.5 runs on `dev` (use ColSmol until then); D's attribution code (done).
 
