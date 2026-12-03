@@ -19,13 +19,15 @@ from collections.abc import Iterable, Sequence
 from dataclasses import asdict
 from typing import Any
 
+import numpy as np
+
 from vdrloc.config import load_config
 from vdrloc.data.corpus import CorpusData
 from vdrloc.eval.breakdown import query_groups
 from vdrloc.eval.retrieval_metrics import DEFAULT_METRICS, evaluate_run
 from vdrloc.eval.significance import compare_systems
 from vdrloc.paths import results_dir
-from vdrloc.rerank.zoom import ZoomConfig, combine_scores
+from vdrloc.rerank.zoom import ZoomConfig, box_area_fraction, combine_scores
 from vdrloc.retrieval.base import Run, ranked, read_trec
 from vdrloc.utils import read_json, write_json, write_jsonl
 
@@ -40,12 +42,15 @@ def load_zoom_run(corpus_name: str, system: str) -> dict[str, Any]:
     metrics = read_json(out / "metrics.json")
     crops: dict[str, dict[str, float]] = defaultdict(dict)
     boxes: dict[str, dict[str, list[float]]] = defaultdict(dict)
+    areas: dict[str, dict[str, float]] = defaultdict(dict)
     with open(out / "zoom_details.jsonl", encoding="utf-8") as f:
         for line in f:
             if line.strip():
                 d = json.loads(line)
                 crops[str(d["query_id"])][str(d["corpus_id"])] = float(d["crop"])
                 boxes[str(d["query_id"])][str(d["corpus_id"])] = d["box"]
+                if "area" in d:
+                    areas[str(d["query_id"])][str(d["corpus_id"])] = float(d["area"])
     cfg = load_config(out / "config.yaml") if (out / "config.yaml").exists() else {}
     crop_cfg = cfg.get("crop_retriever")
     return {
@@ -54,8 +59,25 @@ def load_zoom_run(corpus_name: str, system: str) -> dict[str, Any]:
         "zoom": cfg.get("zoom") or metrics.get("zoom", {}),
         "crops": dict(crops),
         "boxes": dict(boxes),
+        "areas": dict(areas),
         "crop_retriever": crop_cfg.get("name") if isinstance(crop_cfg, dict) else None,
     }
+
+
+def median_crop_area(corpus: CorpusData, z: dict[str, Any]) -> float | None:
+    """Median share of the page the run's crops cover (1.0 = no zoom at all). Runs saved before
+    ``area`` was recorded fall back to the page images' sizes; None if neither is available."""
+    values = [a for page_areas in z["areas"].values() for a in page_areas.values()]
+    if not values:
+        if corpus.image_loader is None:
+            return None
+        sizes: dict[str, tuple[int, int]] = {}
+        for page_boxes in z["boxes"].values():
+            for d, box in page_boxes.items():
+                if d not in sizes:
+                    sizes[d] = corpus.image(int(d)).size
+                values.append(box_area_fraction(box, sizes[d]))
+    return float(np.median(values)) if values else None
 
 
 def rerank_from_crops(
@@ -98,6 +120,7 @@ def zoom_grid(
         base_run = read_trec(results_dir(corpus.name, z["base_system"]) / "run.trec")
         qrels = _sub_relevance(corpus, z["crops"])
         _, base_pq = evaluate_run(qrels, base_run, DEFAULT_METRICS)
+        area = median_crop_area(corpus, z)
         run_k = int(z["zoom"].get("k", max(ks)))
         for k in ks:
             if k > run_k:
@@ -115,6 +138,7 @@ def zoom_grid(
                         "crop_strategy": z["zoom"].get("crop_strategy", "peak_window"),
                         "crop_retriever": z["crop_retriever"] or "",
                         "fraction": z["zoom"].get("fraction"),
+                        "median_crop_area": None if area is None else round(area, 3),
                         "k": k,
                         "weight": w,
                         "n_queries": len(pq),
@@ -129,12 +153,28 @@ def zoom_grid(
     return rows
 
 
-def best_cell(rows: Sequence[dict], metric: str = "ndcg@10", mode: str = "attribution") -> dict:
-    """Highest ``metric`` among ``mode`` rows; ties go to the cheaper (smaller k), then smaller weight."""
-    cands = [r for r in rows if r["mode"] == mode]
+MAX_CROP_AREA = 0.5
+
+
+def is_zoom(row: dict, max_crop_area: float = MAX_CROP_AREA) -> bool:
+    """A setting zooms only if its crops are a real part of the page. Crops covering most of the
+    page re-encode the page at the same resolution, so any gain there is noise, not zoom-in."""
+    area = row.get("median_crop_area")
+    return area in (None, "") or float(area) <= max_crop_area
+
+
+def best_cell(
+    rows: Sequence[dict],
+    metric: str = "ndcg@10",
+    mode: str = "attribution",
+    max_crop_area: float = MAX_CROP_AREA,
+) -> dict:
+    """Highest ``metric`` among ``mode`` rows whose median crop covers at most ``max_crop_area`` of
+    the page; ties go to the cheaper (smaller k), then smaller weight."""
+    cands = [r for r in rows if r["mode"] == mode and is_zoom(r, max_crop_area)]
     if not cands:
-        raise ValueError(f"no {mode} rows in the grid")
-    return max(cands, key=lambda r: (r[metric], -r["k"], -r["weight"]))
+        raise ValueError(f"no {mode} rows with median crop area <= {max_crop_area} in the grid")
+    return max(cands, key=lambda r: (float(r[metric]), -int(r["k"]), -float(r["weight"])))
 
 
 def materialize(corpus: CorpusData, system: str, k: int, weight: float) -> dict:

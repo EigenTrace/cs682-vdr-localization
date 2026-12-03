@@ -370,6 +370,42 @@ def zoom_system_name(base_system: str, zc, crop_cfg: dict[str, Any] | None = Non
     return name
 
 
+# Config keys that decide which weights are loaded and how; max_num_visual_tokens only changes the
+# processor (how many visual tokens a page is cut into).
+_MODEL_KEYS = {
+    "type": None,
+    "family": None,
+    "checkpoint": None,
+    "dtype": "auto",
+    "device": "auto",
+    "low_vram": False,
+}
+
+
+def _same_model(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    from vdrloc.retrieval.colpali import DEFAULT_CHECKPOINTS
+
+    def key(cfg):
+        out = {k: cfg.get(k, default) for k, default in _MODEL_KEYS.items()}
+        out["checkpoint"] = out["checkpoint"] or DEFAULT_CHECKPOINTS.get(out["family"])
+        return out
+
+    return a.get("type") == "late_interaction" and key(a) == key(b)
+
+
+def _crop_encoder(encoder, cfg: dict[str, Any], crop_cfg: dict[str, Any] | None, corpus_name: str):
+    """Encoder for the crops. A crop config that differs from ``cfg`` only in
+    ``max_num_visual_tokens`` (e.g. ``colqwen2_5_hires``) reuses the loaded model with another
+    processor instead of loading a second copy of the same weights, so the full-page control fits
+    on a 16 GB GPU. The embeddings are the same either way."""
+    if not crop_cfg:
+        return None
+    if hasattr(encoder, "with_processor") and _same_model(cfg, crop_cfg):
+        log.info("crop encoder %s shares the loaded model's weights", crop_cfg.get("name"))
+        return encoder.with_processor(crop_cfg.get("max_num_visual_tokens"), crop_cfg.get("name"))
+    return build_retriever(crop_cfg, corpus_name, use_cache=False).encoder
+
+
 def run_zoom(
     corpus: CorpusData,
     cfg: dict[str, Any],
@@ -400,9 +436,7 @@ def run_zoom(
     retriever.index(corpus, page_ids=top_pages)
     queries = [corpus.queries[int(q)] for q in base_run]
     q_embs = retriever.query_embeddings(queries)
-    crop_encoder = (
-        build_retriever(crop_cfg, corpus.name, use_cache=False).encoder if crop_cfg else None
-    )
+    crop_encoder = _crop_encoder(retriever.encoder, cfg, crop_cfg, corpus.name)
     reranker = ZoomReranker(
         retriever.encoder, retriever.page_embedding, corpus.image, zc, crop_encoder
     )

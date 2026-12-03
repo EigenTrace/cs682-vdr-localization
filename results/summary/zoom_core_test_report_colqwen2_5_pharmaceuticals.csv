@@ -1,0 +1,7 @@
+corpus,system,baseline,group,metric,n,mean_diff,p_value,ci_low,ci_high,mean_a,mean_b
+pharmaceuticals,colqwen2_5__zoom_attribution_k5_f0.1_w0.25,colqwen2_5,all,ndcg@10,364,-0.0223,0.0009,-0.035,-0.0097,0.6319,0.6096
+pharmaceuticals,colqwen2_5__zoom_attribution_k5_f0.1_w0.25,colqwen2_5,Table,ndcg@10,88,-0.0073,0.5403,-0.0298,0.0152,0.6653,0.658
+pharmaceuticals,colqwen2_5__zoom_attribution_k5_f0.1_w0.25,colqwen2_5,Chart,ndcg@10,71,-0.0191,0.3159,-0.0563,0.0157,0.5081,0.489
+pharmaceuticals,colqwen2_5__zoom_random_k5_f0.1_w0.25,colqwen2_5,all,ndcg@10,364,-0.0179,0.0032,-0.0304,-0.0056,0.6319,0.6139
+pharmaceuticals,colqwen2_5__zoom_random_k5_f0.1_w0.25,colqwen2_5,Table,ndcg@10,88,-0.0217,0.0249,-0.0418,-0.0041,0.6653,0.6436
+pharmaceuticals,colqwen2_5__zoom_random_k5_f0.1_w0.25,colqwen2_5,Chart,ndcg@10,71,-0.0308,0.1041,-0.0684,0.0047,0.5081,0.4773

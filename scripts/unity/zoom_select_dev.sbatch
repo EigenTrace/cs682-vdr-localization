@@ -12,8 +12,9 @@
 # run the controls at that setting, test them against the base run, draw the figure.
 #   sbatch --dependency=afterok:<grid job id> --export=ALL,R=<retriever yaml> scripts/unity/zoom_select_dev.sbatch
 # Controls: random crop of the same size (always) and, when configs/retrievers/<base>_hires.yaml
-# exists, the whole page re-encoded at higher resolution (--mode full). The full control loads a
-# second model, so submit ColQwen2.5 with --constraint="l4|v100-32g".
+# exists, the whole page re-encoded at higher resolution (--mode full). The hi-res encoder shares
+# the loaded weights, but its pages have 2x the tokens: for ColQwen2.5 use a >= 16 GB GPU
+# (--constraint="l4|v100|a4000|a16").
 # ColSmol keeps the original file names; other retrievers get a _<base> suffix.
 set -euo pipefail
 cd /work/pi_juanzhai_umass_edu/yisu_umass_edu/cs682-vdr-localization
@@ -34,8 +35,9 @@ echo "grid runs:" $RUNS
 vdrloc zoom-grid --corpora dev --systems $RUNS --save-best --out "$GRID"
 read -r SRC S F K W < <(python - "$GRID" <<'EOF'
 import csv, sys
-rows = [r for r in csv.DictReader(open(sys.argv[1])) if r["mode"] == "attribution"]
-b = max(rows, key=lambda r: (float(r["ndcg@10"]), -int(r["k"]), -float(r["weight"])))
+from vdrloc.rerank.analysis import best_cell
+# best attribution setting whose median crop covers <= 50% of the page (a real zoom)
+b = best_cell(list(csv.DictReader(open(sys.argv[1]))))
 g = lambda x: f"{float(x):g}"  # folder names format numbers with :g (1.0 -> 1)
 print(b["source_run"], b["crop_strategy"], g(b["fraction"]), b["k"], g(b["weight"]))
 EOF
@@ -45,23 +47,36 @@ SUFFIX=""; [ "$S" != "peak_window" ] && SUFFIX="_$S"
 BEST="${BASE}__zoom_attribution_k${K}_f${F}_w${W}${SUFFIX}"
 SYSTEMS=("$BEST")
 
-# 2a. random-crop control at the chosen strategy / fraction (k=10 encode, then the chosen k, weight)
-vdrloc zoom --corpora dev --retriever "$R" --set encode_batch=2 --encode-batch 2 \
-  --k 10 --weight 0.5 --fraction "$F" --crop-strategy "$S" --mode random
-vdrloc zoom-materialize --corpora dev --system "${BASE}__zoom_random_k10_f${F}_w0.5${SUFFIX}" \
-  --k "$K" --weight "$W"
-SYSTEMS+=("${BASE}__zoom_random_k${K}_f${F}_w${W}${SUFFIX}")
+# CONTROLS=random|full|all (default all) runs only some controls, e.g. the random one on any GPU
+# and the full one later on a large-memory GPU; the report includes every control saved so far.
+CONTROLS=${CONTROLS:-all}
+RAND="${BASE}__zoom_random_k${K}_f${F}_w${W}${SUFFIX}"
+HNAME=$([ -f "$HIRES" ] && python -c "import yaml; print(yaml.safe_load(open('$HIRES'))['name'])" || true)
+FULL="${BASE}__zoom_full_k${K}_f0.1_w${W}_crop-${HNAME}"
 
-# 2b. full-page control: same k and weight, whole page re-encoded at higher resolution
-if [ -f "$HIRES" ]; then
+# 2a. random-crop control at the chosen strategy / fraction (k=10 encode, then the chosen k, weight)
+if [ "$CONTROLS" != full ]; then
   vdrloc zoom --corpora dev --retriever "$R" --set encode_batch=2 --encode-batch 2 \
-    --k "$K" --weight "$W" --mode full --crop-retriever "$HIRES"
-  HNAME=$(python -c "import yaml; print(yaml.safe_load(open('$HIRES'))['name'])")
-  SYSTEMS+=("${BASE}__zoom_full_k${K}_f0.1_w${W}_crop-${HNAME}")
+    --k 10 --weight 0.5 --fraction "$F" --crop-strategy "$S" --mode random
+  vdrloc zoom-materialize --corpora dev --system "${BASE}__zoom_random_k10_f${F}_w0.5${SUFFIX}" \
+    --k "$K" --weight "$W"
 fi
 
-# 3. significance overall and on Table / Chart queries, then the summary CSVs and the figure
+# 2b. full-page control: same k and weight, whole page re-encoded at higher resolution
+if [ "$CONTROLS" != random ] && [ -f "$HIRES" ]; then
+  vdrloc zoom --corpora dev --retriever "$R" --set encode_batch=2 --encode-batch 2 \
+    --k "$K" --weight "$W" --mode full --crop-retriever "$HIRES"
+fi
+
+for s in "$RAND" "$FULL"; do
+  if [ -f "$VDRLOC_HOME/results/computer_science/$s/per_query.json" ]; then SYSTEMS+=("$s"); fi
+done
+
+# 3. significance overall and on Table / Chart queries, then the figure. No `vdrloc summarize`
+# here: it would overwrite the teammates' base rows in results/summary/retrieval.csv with this
+# workspace's re-runs. Zoom rows are added to that file by hand, keeping the existing rows.
 vdrloc zoom-report --corpora dev --baseline "$BASE" --systems "${SYSTEMS[@]}" --out "$REPORT"
-vdrloc summarize --corpora dev
-vdrloc zoom-figure --retriever "$R" --corpus computer_science --system "$BEST" --n 3
+if [ "$CONTROLS" != full ]; then
+  vdrloc zoom-figure --retriever "$R" --corpus computer_science --system "$BEST" --n 3
+fi
 echo "CHOSEN $BEST  (controls: ${SYSTEMS[*]:1})"

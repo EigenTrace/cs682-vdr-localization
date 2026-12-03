@@ -17,6 +17,7 @@ MaxSim but have no position, so they are left out of ``grid_index``.
 
 from __future__ import annotations
 
+import copy
 import inspect
 import math
 import re
@@ -123,6 +124,24 @@ class ColEncoder:
         else:
             self.model.to(self.device)
         self.processor = proc_cls.from_pretrained(self.checkpoint, **proc_kwargs)
+
+    def with_processor(
+        self, max_num_visual_tokens: int | None, name: str | None = None
+    ) -> ColEncoder:
+        """The same model (shared weights, no second copy in memory) with its own processor, e.g.
+        pages at more visual tokens for the zoom-in "full page" control."""
+        if max_num_visual_tokens is not None and self.family != "colqwen2_5":
+            raise ValueError("max_num_visual_tokens only applies to colqwen2_5")
+        _, proc_cls = _classes(self.family)
+        kwargs = (
+            {}
+            if max_num_visual_tokens is None
+            else {"max_num_visual_tokens": max_num_visual_tokens}
+        )
+        other = copy.copy(self)
+        other.processor = proc_cls.from_pretrained(self.checkpoint, **kwargs)
+        other.name = name or self.name
+        return other
 
     # ---- public API ---------------------------------------------------------------------------
     @torch.no_grad()

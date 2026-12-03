@@ -33,8 +33,9 @@ done)
 vdrloc zoom-grid --corpora dev --systems $RUNS --out "$GRID" > /dev/null
 read -r S F K W < <(python - "$GRID" <<'EOF'
 import csv, sys
-rows = [r for r in csv.DictReader(open(sys.argv[1])) if r["mode"] == "attribution"]
-b = max(rows, key=lambda r: (float(r["ndcg@10"]), -int(r["k"]), -float(r["weight"])))
+from vdrloc.rerank.analysis import best_cell
+# best attribution setting whose median crop covers <= 50% of the page (a real zoom)
+b = best_cell(list(csv.DictReader(open(sys.argv[1]))))
 g = lambda x: f"{float(x):g}"  # folder names format numbers with :g (1.0 -> 1)
 print(b["crop_strategy"], g(b["fraction"]), b["k"], g(b["weight"]))
 EOF

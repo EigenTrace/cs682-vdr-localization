@@ -361,11 +361,12 @@ def cmd_zoom_grid(args) -> None:
             for p in (workspace() / "results" / n).glob("*__zoom_*/zoom_details.jsonl")
             if "derived_from" not in read_json(p.parent / "metrics.json")
         )
-        corpus = _load(n, with_images=False)
+        # images load lazily; only the sizes of reranked pages are read (crop area of old runs)
+        corpus = _load(n)
         grid = zoom_grid(corpus, systems, args.weights, args.ks)
         rows += grid
         if args.save_best and grid:
-            best = best_cell(grid)
+            best = best_cell(grid, max_crop_area=args.max_crop_area)
             materialize(corpus, best["source_run"], best["k"], best["weight"])
             print(
                 f"{n}: best = {best['source_run']} k={best['k']} w={best['weight']} "
@@ -708,6 +709,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--weights", nargs="+", type=float, default=[0.25, 0.5, 1.0])
     s.add_argument("--ks", nargs="+", type=int, default=[5, 10])
     s.add_argument("--save-best", action="store_true", help="save the best attribution cell")
+    s.add_argument(
+        "--max-crop-area",
+        type=float,
+        default=0.5,
+        help="--save-best ignores settings whose median crop covers more of the page (no zoom)",
+    )
     s.add_argument("--out", default="results/summary/zoom_dev_grid.csv")
     s.set_defaults(func=cmd_zoom_grid)
 
