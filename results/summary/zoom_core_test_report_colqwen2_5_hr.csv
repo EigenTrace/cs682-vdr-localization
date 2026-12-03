@@ -1,0 +1,7 @@
+corpus,system,baseline,group,metric,n,mean_diff,p_value,ci_low,ci_high,mean_a,mean_b
+hr,colqwen2_5__zoom_attribution_k5_f0.1_w0.25,colqwen2_5,all,ndcg@10,318,-0.0211,0.007,-0.0366,-0.0055,0.6022,0.5811
+hr,colqwen2_5__zoom_attribution_k5_f0.1_w0.25,colqwen2_5,Table,ndcg@10,112,-0.0432,0.001,-0.0698,-0.019,0.5593,0.5161
+hr,colqwen2_5__zoom_attribution_k5_f0.1_w0.25,colqwen2_5,Chart,ndcg@10,104,-0.0117,0.3277,-0.0351,0.011,0.5707,0.559
+hr,colqwen2_5__zoom_random_k5_f0.1_w0.25,colqwen2_5,all,ndcg@10,318,-0.0144,0.0355,-0.0281,-0.0011,0.6022,0.5879
+hr,colqwen2_5__zoom_random_k5_f0.1_w0.25,colqwen2_5,Table,ndcg@10,112,-0.0338,0.0011,-0.0552,-0.0141,0.5593,0.5255
+hr,colqwen2_5__zoom_random_k5_f0.1_w0.25,colqwen2_5,Chart,ndcg@10,104,-0.016,0.0978,-0.0348,0.0015,0.5707,0.5547

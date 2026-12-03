@@ -1,0 +1,10 @@
+corpus,system,baseline,group,metric,n,mean_diff,p_value,ci_low,ci_high,mean_a,mean_b
+computer_science,colqwen2_5__zoom_attribution_k5_f0.1_w0.25,colqwen2_5,all,ndcg@10,215,-0.0019,0.7619,-0.0142,0.01,0.7706,0.7687
+computer_science,colqwen2_5__zoom_attribution_k5_f0.1_w0.25,colqwen2_5,Table,ndcg@10,77,0.0076,0.517,-0.0146,0.0291,0.7531,0.7606
+computer_science,colqwen2_5__zoom_attribution_k5_f0.1_w0.25,colqwen2_5,Chart,ndcg@10,10,0.0082,0.9017,-0.0248,0.055,0.6694,0.6776
+computer_science,colqwen2_5__zoom_random_k5_f0.1_w0.25,colqwen2_5,all,ndcg@10,215,-0.0076,0.1854,-0.0188,0.0036,0.7706,0.763
+computer_science,colqwen2_5__zoom_random_k5_f0.1_w0.25,colqwen2_5,Table,ndcg@10,77,-0.0012,0.9069,-0.0218,0.0196,0.7531,0.7519
+computer_science,colqwen2_5__zoom_random_k5_f0.1_w0.25,colqwen2_5,Chart,ndcg@10,10,0.0049,0.893,-0.0387,0.0576,0.6694,0.6743
+computer_science,colqwen2_5__zoom_full_k5_f0.1_w0.25_crop-colqwen2_5_hires,colqwen2_5,all,ndcg@10,215,-0.0016,0.5517,-0.0066,0.0027,0.7706,0.769
+computer_science,colqwen2_5__zoom_full_k5_f0.1_w0.25_crop-colqwen2_5_hires,colqwen2_5,Table,ndcg@10,77,-0.0003,0.9485,-0.0076,0.0064,0.7531,0.7528
+computer_science,colqwen2_5__zoom_full_k5_f0.1_w0.25_crop-colqwen2_5_hires,colqwen2_5,Chart,ndcg@10,10,-0.0036,1.0,-0.0108,0.0,0.6694,0.6658

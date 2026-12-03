@@ -105,6 +105,14 @@ def crop_image(image: Image.Image, box: Box) -> Image.Image:
     return out
 
 
+def box_area_fraction(box: Box, size: tuple[int, int]) -> float:
+    """Share of the page a crop covers. Near 1 means the "zoom" re-encodes the whole page, which
+    ``top_cells`` does when the hot cells are spread out (common with ColQwen2.5)."""
+    x1, y1, x2, y2 = box
+    width, height = size
+    return max(0.0, x2 - x1) * max(0.0, y2 - y1) / float(width * height)
+
+
 def combine_scores(
     base_scores: dict[str, float], crop_scores: dict[str, float], weight: float, k: int
 ) -> dict[str, float]:
@@ -187,9 +195,13 @@ class ZoomReranker:
                         "crop": crop_scores[d],
                         "combined": combined[d],
                         "box": [round(v, 1) for v in boxes[d]],
+                        "area": round(box_area_fraction(boxes[d], self.page_size(int(d))), 4),
                     }
                 )
         return new_run, details
+
+    def page_size(self, corpus_id: int) -> tuple[int, int]:
+        return self.page_embedding(corpus_id).image_size
 
     def config_dict(self) -> dict:
         return asdict(self.cfg)

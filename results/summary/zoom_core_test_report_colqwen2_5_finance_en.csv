@@ -1,0 +1,7 @@
+corpus,system,baseline,group,metric,n,mean_diff,p_value,ci_low,ci_high,mean_a,mean_b
+finance_en,colqwen2_5__zoom_attribution_k5_f0.1_w0.25,colqwen2_5,all,ndcg@10,309,-0.0289,0.0005,-0.0454,-0.0125,0.6173,0.5884
+finance_en,colqwen2_5__zoom_attribution_k5_f0.1_w0.25,colqwen2_5,Table,ndcg@10,173,-0.0276,0.0096,-0.0487,-0.0068,0.5647,0.5371
+finance_en,colqwen2_5__zoom_attribution_k5_f0.1_w0.25,colqwen2_5,Chart,ndcg@10,20,-0.0135,0.5042,-0.0492,0.0232,0.6282,0.6148
+finance_en,colqwen2_5__zoom_random_k5_f0.1_w0.25,colqwen2_5,all,ndcg@10,309,-0.0124,0.0566,-0.0253,0.0001,0.6173,0.6049
+finance_en,colqwen2_5__zoom_random_k5_f0.1_w0.25,colqwen2_5,Table,ndcg@10,173,-0.0174,0.0493,-0.0349,-0.0011,0.5647,0.5473
+finance_en,colqwen2_5__zoom_random_k5_f0.1_w0.25,colqwen2_5,Chart,ndcg@10,20,-0.011,0.3805,-0.0347,0.0092,0.6282,0.6172

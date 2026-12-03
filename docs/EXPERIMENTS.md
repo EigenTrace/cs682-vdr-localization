@@ -113,16 +113,17 @@ for s in peak_window top_cells; do for f in 0.05 0.1 0.2; do
   vdrloc zoom --corpora dev --retriever $R --k 10 --weight 0.5 --fraction $f --crop-strategy $s
 done; done
 # ... then sweep k x weight offline (no GPU) and save the best attribution cell as its own run
+# (best nDCG@10 among cells whose median crop covers <= 50% of the page: --max-crop-area)
 vdrloc zoom-grid --corpora dev --systems <the six runs above> --save-best \
     --out results/summary/zoom_dev_grid_colqwen2_5.csv
-# 2. controls at the chosen setting (here: top_cells, f=0.2, k=10, w=0.5)
-vdrloc zoom --corpora dev --retriever $R --mode random --crop-strategy top_cells --fraction 0.2 --k 10 --weight 0.5
-vdrloc zoom --corpora dev --retriever $R --mode full --crop-retriever configs/retrievers/colqwen2_5_hires.yaml --k 10 --weight 0.5
+# 2. controls at the chosen setting (ColQwen2.5: peak_window, f=0.1, k=5, w=0.25)
+vdrloc zoom --corpora dev --retriever $R --mode random --crop-strategy peak_window --fraction 0.1 --k 5 --weight 0.25
+vdrloc zoom --corpora dev --retriever $R --mode full --crop-retriever configs/retrievers/colqwen2_5_hires.yaml --k 5 --weight 0.25
 # 3. significance overall and on Table / Chart queries; qualitative figure
 vdrloc zoom-report --corpora dev --baseline colqwen2_5 --systems <zoom run> <controls>
 vdrloc zoom-figure --corpus computer_science --retriever $R --system <zoom run> --n 3
 # 4. frozen setting on held-out corpora, same report
-vdrloc zoom --corpora core_test --retriever $R --crop-strategy top_cells --fraction 0.2 --k 10 --weight 0.5
+vdrloc zoom --corpora core_test --retriever $R --crop-strategy peak_window --fraction 0.1 --k 5 --weight 0.25
 ```
 
 On Unity the same steps are scripted in `scripts/unity/`: `zoom_grid_dev.sbatch` (step 1, array
@@ -135,7 +136,10 @@ covering `fraction` of the page around the peak of the smoothed heatmap (`peak_w
 bounding box of the top `fraction` of cells (`top_cells`), padded and at least `min_side` of each
 page side. Crop scores do not depend on `weight`, and the top-k crops of a smaller k are a prefix of
 a larger k's, so `zoom-grid` derives every (k, weight) cell exactly from one k=10 run
-(`zoom_details.jsonl`). Cost: k extra page encodings per query; `metrics.json` records
+(`zoom_details.jsonl`). Each run also records the crop's share of the page (`area` in
+`zoom_details.jsonl`, `median_crop_area` in the grid). `top_cells` crops of ColQwen2.5 cover the
+whole page (scattered heatmaps), so they are a same-resolution re-encode, not a zoom; the selection
+rule skips cells with a median crop above 50% of the page. Cost: k extra page encodings per query; `metrics.json` records
 `extra_encodings_per_query` and `seconds_per_query`.
 
 Outputs: `results/summary/zoom_dev_grid[_<retriever>].csv` (grid with paired tests vs. the base

@@ -113,10 +113,10 @@ Code: `src/vdrloc/rerank/`
 
 **Week 2 (tune on `dev` = computer_science ONLY)**
 - [x] Grid search with ColQwen2.5: `weight` in {0.25, 0.5, 1.0}, `fraction` in {0.05, 0.1, 0.2}, `k` in {5, 10}, both crop strategies. Keep a table in `results/summary/zoom_dev_grid.csv`. Done offline from one k=10 run per (strategy, fraction): `vdrloc zoom-grid`.
-- [ ] Controls at the chosen setting: `--mode random`, and `--mode full --crop-retriever configs/retrievers/colqwen2_5_hires.yaml`.
+- [x] Controls at the chosen setting: `--mode random`, and `--mode full --crop-retriever configs/retrievers/colqwen2_5_hires.yaml`. *(Dec 3: ColQwen2.5 at peak_window f=0.1 k=5 w=0.25; no system differs from the base on dev. `results/summary/zoom_dev_report_colqwen2_5.csv`.)*
 
 **Presentation / report**
-- [ ] Best setting on `core_test` (hr, pharmaceuticals, finance_en) with significance vs. the base run, overall and for Table / Chart pages.
+- [x] Best setting on `core_test` (hr, pharmaceuticals, finance_en) with significance vs. the base run, overall and for Table / Chart pages. *(Dec 3: nDCG@10 −0.021 / −0.022 / −0.029, all p < 0.01; random crops drop less. `results/summary/zoom_core_test_report_colqwen2_5_<corpus>.csv`.)*
 - [x] Figure: page, heatmap, chosen crop, and the rank change for 3 examples.
 
 Depends on: C's ColQwen2.5 runs on `dev` (use ColSmol until then); D's attribution code (done).
