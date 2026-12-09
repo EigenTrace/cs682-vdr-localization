@@ -67,15 +67,15 @@ def tokens_on_cell(query: torch.Tensor, page, cell: int) -> int:
     return int((best == page.grid_index.flatten()[cell]).sum())
 
 
-def run(corpus_name: str, system: str) -> list[dict]:
+def run(corpus_name: str, system: str, methods=METHODS) -> list[dict]:
     corpus = load_corpus(corpus_name)
     cache = EmbeddingCache(embeddings_dir(system, corpus_name))
     queries = cache.load_queries()
     pairs = [(qid, qr) for qid in sorted(corpus.qrels) for qr in corpus.qrels[qid] if qr.boxes]
     pairs.sort(key=lambda t: t[1].corpus_id)  # decode each page image once
     pages = cache.load(sorted({qr.corpus_id for _, qr in pairs}))
-    stats = {m: Counter() for m in (*METHODS, "baseline_center")}
-    tokens: dict[str, list[int]] = {m: [] for m in METHODS}
+    stats = {m: Counter() for m in (*methods, "baseline_center")}
+    tokens: dict[str, list[int]] = {m: [] for m in methods}
     mask, mask_page = None, None
     for qid, qrel in pairs:
         page = pages[qrel.corpus_id]
@@ -84,7 +84,7 @@ def run(corpus_name: str, system: str) -> list[dict]:
         if mask_page != qrel.corpus_id:
             mask, mask_page = blank_cells(corpus.image(qrel.corpus_id), ny, nx), qrel.corpus_id
         q = queries[corpus.queries[qid].text]
-        heats = {m: patch_attribution(q, page, m).heatmap for m in METHODS}
+        heats = {m: patch_attribution(q, page, m).heatmap for m in methods}
         heats["baseline_center"] = center_prior(ny, nx)
         for m, heat in heats.items():
             peak = int(heat.flatten().argmax())
@@ -125,6 +125,12 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--corpora", nargs="+", default=["core"])
     p.add_argument("--system", required=True, help="embedding cache name, e.g. colqwen2_5")
+    p.add_argument(
+        "--methods",
+        nargs="+",
+        default=list(METHODS),
+        help="heatmaps to check; argmax_words / argmax_pads assume 10 trailing augmentation tokens",
+    )
     p.add_argument("--out", default="results/summary/rq1_blank_cells.csv")
     args = p.parse_args()
     out = Path(args.out)
@@ -137,7 +143,7 @@ def main() -> None:
                 for r in csv.DictReader(f)
                 if not (r["system"] == args.system and r["corpus"] in corpora)
             ]
-    rows = kept + [r for name in corpora for r in run(name, args.system)]
+    rows = kept + [r for name in corpora for r in run(name, args.system, args.methods)]
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", newline="") as f:
         w = csv.DictWriter(f, FIELDS)
