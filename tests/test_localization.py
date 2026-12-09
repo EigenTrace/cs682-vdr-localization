@@ -194,3 +194,18 @@ def test_rq1_report_uses_saved_outputs(tmp_path):
     with review.open() as handle:
         assert [row["query_id"] for row in csv.DictReader(handle)] == ["2"]
     assert figure.stat().st_size > 0
+
+
+def test_word_and_pad_maps_split_the_argmax_credit():
+    q, page = _page_with_target_cell()
+    g = torch.Generator().manual_seed(1)
+    extra = torch.nn.functional.normalize(torch.randn(11, q.shape[1], generator=g), dim=1)
+    query = torch.cat([q, extra])  # 2 "word" tokens + 10 "pad" tokens
+    full = patch_attribution(query, page, "argmax")
+    words = patch_attribution(query, page, "argmax_words")
+    pads = patch_attribution(query, page, "argmax_pads")
+    assert words.score + pads.score == pytest.approx(full.score, abs=1e-5)
+    # the tie-break term is added to each map once, so compare the credited cells only
+    assert torch.allclose(words.heatmap + pads.heatmap, full.heatmap, atol=1e-3)
+    with pytest.raises(ValueError):
+        patch_attribution(q, page, "argmax_pads")  # a 1-token query has no 10 pads

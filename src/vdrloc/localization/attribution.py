@@ -14,8 +14,17 @@ tokens. Methods:
 ``mean``
     For each cell, its mean similarity over query tokens.
 ``argmax_smooth``
-    ``argmax`` followed by a 3x3 box filter, so neighbouring hot cells form regions. Usually better
+    ``argmax`` followed by a 3x3 binomial blur, so neighbouring hot cells form regions. Usually better
     for Dice (zones are contiguous), while plain ``argmax`` is the faithful decomposition.
+``argmax_words`` / ``argmax_pads``
+    ``argmax`` using only some query tokens. colpali-engine appends ``n_aug`` (10) query-augmentation
+    tokens to every query (``<|endoftext|>`` for ColQwen2.5); with left-to-right attention they are
+    the only tokens that have seen the whole question. ``argmax_pads`` credits only those, and
+    ``argmax_words`` only the question's own tokens. ``score`` and ``spatial_share`` then refer to
+    that subset.
+
+Note: the peak of the ``max`` map is the cell of the single strongest query-token/cell match, so
+pointing with ``max`` is "point at the strongest single match".
 """
 
 from __future__ import annotations
@@ -28,7 +37,8 @@ import torch
 from vdrloc.localization.geometry import smooth
 from vdrloc.retrieval.late_interaction import PageEmbedding
 
-METHODS = ("argmax", "max", "mean", "argmax_smooth")
+METHODS = ("argmax", "max", "mean", "argmax_smooth", "argmax_words", "argmax_pads")
+N_AUG = 10  # query-augmentation tokens colpali-engine appends to every query
 _TIEBREAK = 1e-4
 
 
@@ -45,11 +55,15 @@ def _normalize(x: torch.Tensor) -> torch.Tensor:
 
 
 def patch_attribution(
-    query: torch.Tensor, page: PageEmbedding, method: str = "argmax"
+    query: torch.Tensor, page: PageEmbedding, method: str = "argmax", n_aug: int = N_AUG
 ) -> Attribution:
     if method not in METHODS:
         raise ValueError(f"method must be one of {METHODS}")
     q = query.float()
+    if method in ("argmax_words", "argmax_pads"):
+        if not 0 < n_aug < q.shape[0]:
+            raise ValueError(f"query has {q.shape[0]} tokens; cannot split off {n_aug} pads")
+        q = q[-n_aug:] if method == "argmax_pads" else q[:-n_aug]
     p = page.embeddings.float()
     sims = q @ p.T  # (Lq, Lp)
     best_val, best_idx = sims.max(dim=1)
@@ -60,7 +74,7 @@ def patch_attribution(
     share = spatial / score if score > 0 else math.nan
 
     max_map = sims[:, grid].max(dim=0).values  # (ny, nx)
-    if method in ("argmax", "argmax_smooth"):
+    if method in ("argmax", "argmax_smooth", "argmax_words", "argmax_pads"):
         heat = credit[grid] + _TIEBREAK * _normalize(max_map)
         if method == "argmax_smooth":
             heat = smooth(heat, 3)
