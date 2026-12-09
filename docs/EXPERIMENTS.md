@@ -99,9 +99,14 @@ how the ColQwen2.5 core run was made (A, Dec 9):
 export VDRLOC_EMBEDDINGS=/path/to/shared/embeddings
 vdrloc localize --corpora core --retriever configs/retrievers/colqwen2_5.yaml --set cache_only=true \
     --methods argmax argmax_smooth max argmax_words argmax_pads --baselines center random
-vdrloc rq1-report --corpora core --systems colqwen2_5
+for r in colpali colsmol; do
+  vdrloc localize --corpora core --retriever configs/retrievers/$r.yaml --set cache_only=true \
+      --methods argmax argmax_smooth max --baselines center random
+done
+vdrloc rq1-report --corpora core --systems colqwen2_5 colpali colsmol
 python scripts/rq1_blank_cells.py --corpora core --system colqwen2_5     # peaks on blank background
-python scripts/rq1_blank_cells.py --corpora computer_science --system colsmol
+python scripts/rq1_blank_cells.py --corpora core --system colsmol --methods argmax argmax_smooth max
+python scripts/rq1_blank_cells.py --corpora core --system colpali --methods argmax argmax_smooth max
 ```
 
 `argmax_words` / `argmax_pads` split the argmax map by query token: colpali-engine appends 10

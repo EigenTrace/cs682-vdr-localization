@@ -31,6 +31,21 @@ Dice@oracle: `argmax` 0.28 / 0.29 / 0.59 / 0.20, `argmax_smooth` 0.31 / 0.33 / 0
 take the rest). ColSmol on C.S. for comparison: pointing 0.46, hottest cell blank 42%, 0.52 with
 blank cells ignored.
 
+**All three retrievers.** ColPali and ColSmol were run the same way from C's caches (ColSmol on C.S.
+is B's earlier run). The order of raw pointing is the reverse of retrieval quality (mean nDCG@10
+54.9 / 57.6 / 65.5), and it follows how often the hottest cell is blank:
+
+| `argmax` pointing: as is / blank cells ignored (hottest cell blank) | C.S. | HR | Pharma. | Fin. (EN) |
+|---|---|---|---|---|
+| ColSmol | 0.46 / 0.52 (42%) | 0.43 / 0.58 (46%) | 0.71 / 0.76 (28%) | 0.37 / 0.53 (51%) |
+| ColPali | 0.34 / 0.46 (57%) | 0.36 / 0.55 (52%) | 0.55 / 0.73 (62%) | 0.22 / 0.52 (70%) |
+| ColQwen2.5 | 0.24 / 0.52 (76%) | 0.27 / 0.61 (68%) | 0.54 / 0.75 (67%) | 0.18 / 0.52 (80%) |
+
+With blank cells ignored the three are within 0.06 of each other on every corpus. The `max` map
+(ColPali's usual "similarity map") is worst for ColPali: pointing 0.03–0.20, hottest cell blank
+83–94%. Three models are too few to call this a trend; it is an observation worth one sentence in
+the report. Figure: `figures/rq1_models_pointing.png`.
+
 **Why: blank "catch-all" cells.** In 67–80% of pairs the hottest cell is blank background (more
 than 90% of its pixels brighter than grey level 245; `scripts/rq1_blank_cells.py`), and a median
 of 6–7 query tokens take their best match on that one cell. When the hottest cell has content,

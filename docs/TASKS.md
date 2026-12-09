@@ -90,7 +90,7 @@ Code: `src/vdrloc/localization/`, `src/vdrloc/viz/`
 - [ ] Compare heatmap methods `argmax`, `argmax_smooth`, `max`, `mean` on `dev`.
 
 **Week 2**
-- [ ] RQ1 on all core corpora for ColQwen2.5, ColPali, ColSmol, with center / random baselines (+ OCR from B). *(Dec 9, A: ColQwen2.5 on core done from the shared caches (`cache_only`); ColSmol on dev only; ColPali not run.)*
+- [ ] RQ1 on all core corpora for ColQwen2.5, ColPali, ColSmol, with center / random baselines (+ OCR from B). *(Dec 9, A: ColQwen2.5, ColPali and ColSmol on core done from the shared caches (`cache_only`); OCR baseline on dev only.)*
 - [x] Break down by content type (Text, Table, Chart, Infographic, Image) using `localization_summary.json`. *(D's `rq1-report`, run by A on ColQwen2.5 core: `rq1_by_content_type.csv`.)*
 - [x] Report `spatial_share`: how much of the MaxSim score comes from image patches at all? *(ColQwen2.5 0.87–0.89, ColSmol 0.63; see DECISIONS 2026-12-09.)*
 
