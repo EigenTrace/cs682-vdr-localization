@@ -91,6 +91,24 @@ vdrloc overlay --corpus computer_science --retriever configs/retrievers/colqwen2
 vdrloc rq1-report --corpora dev --systems colsmol colqwen2_5 colpali
 ```
 
+No GPU needed once the pages are encoded: `--set cache_only=true` reads pages and queries from the
+embedding cache (e.g. C's shared caches via `VDRLOC_EMBEDDINGS`) and never loads the model. This is
+how the ColQwen2.5 core run was made (A, Dec 9):
+
+```bash
+export VDRLOC_EMBEDDINGS=/path/to/shared/embeddings
+vdrloc localize --corpora core --retriever configs/retrievers/colqwen2_5.yaml --set cache_only=true \
+    --methods argmax argmax_smooth max argmax_words argmax_pads --baselines center random
+vdrloc rq1-report --corpora core --systems colqwen2_5
+python scripts/rq1_blank_cells.py --corpora core --system colqwen2_5     # peaks on blank background
+python scripts/rq1_blank_cells.py --corpora computer_science --system colsmol
+```
+
+`argmax_words` / `argmax_pads` split the argmax map by query token: colpali-engine appends 10
+augmentation tokens to every query, and with left-to-right attention only those have seen the whole
+question (checked: for all 1,206 core questions the last 10 cached query vectors are these tokens).
+The peak of the `max` map is the single strongest query-token/cell match.
+
 Metrics per (query, relevant page) pair:
 
 - **pointing**: the centre of the hottest grid cell lies inside some evidence box.
