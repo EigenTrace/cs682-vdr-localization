@@ -5,7 +5,8 @@ Config keys by ``type``:
 - ``bm25``:             k1, b, stopwords
 - ``dense_text``:       model, batch_size, max_length, device
 - ``late_interaction``: family, checkpoint, dtype, device, max_num_visual_tokens, low_vram, encode_batch,
-                        page_batch
+                        page_batch, cache_only (read pages and queries from the embedding cache
+                        only: no model is loaded, and anything missing from the cache is an error)
 - ``fake``:             grid, dim (synthetic smoke tests only)
 """
 
@@ -49,6 +50,17 @@ def build_retriever(cfg: dict[str, Any], corpus_name: str, use_cache: bool = Tru
                 name=name, grid=tuple(cfg.get("grid", (16, 12))), dim=cfg.get("dim", 64)
             )
             meta = {"family": "fake"}
+        elif cfg.get("cache_only"):
+            from vdrloc.retrieval.colpali import DEFAULT_CHECKPOINTS
+            from vdrloc.retrieval.late_interaction import CacheOnlyEncoder
+
+            encoder = CacheOnlyEncoder(name)
+            # No dtype here: the cache may have been written in bf16 or fp32 by whoever encoded it.
+            meta = {
+                "family": cfg["family"],
+                "checkpoint": cfg.get("checkpoint") or DEFAULT_CHECKPOINTS.get(cfg["family"]),
+                "max_num_visual_tokens": cfg.get("max_num_visual_tokens"),
+            }
         else:
             from vdrloc.retrieval.colpali import ColEncoder
 

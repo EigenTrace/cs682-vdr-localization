@@ -285,6 +285,7 @@ def run_localization(
     rows: dict[str, list[dict]] = defaultdict(list)
     out_dir = results_dir(corpus.name, retriever.name)
     out_of_page = 0
+    ocr_cache: dict[int, list] = {}  # a page relevant to several queries is OCR'd once
     for n, (qid, qrel) in enumerate(pairs):
         page = retriever.page_embedding(qrel.corpus_id)
         width, height = page.image_size
@@ -315,7 +316,9 @@ def run_localization(
             elif b == "random":
                 heat = random_heatmap(ny, nx, rng)
             elif b == "ocr":
-                words = ocr_words(corpus.image(qrel.corpus_id))
+                if qrel.corpus_id not in ocr_cache:
+                    ocr_cache[qrel.corpus_id] = ocr_words(corpus.image(qrel.corpus_id))
+                words = ocr_cache[qrel.corpus_id]
                 heat = word_match_heatmap(
                     corpus.queries[qid].text, words, ny, nx, width, height, idf
                 )

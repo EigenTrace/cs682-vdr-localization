@@ -80,6 +80,29 @@ class MultiVectorEncoder(Protocol):
     def encode_queries(self, texts: Sequence[str]) -> list[torch.Tensor]: ...
 
 
+class CacheOnlyEncoder:
+    """Stands in for a real model when every page and query is already in the embedding cache.
+
+    Lets CPU-only machines run localization, search and analysis from shared caches without
+    downloading or loading the model; asking it to encode anything is an error.
+    """
+
+    def __init__(self, name: str):
+        self.name = name
+
+    def _missing(self, what: str):
+        raise RuntimeError(
+            f"{self.name}: cache_only is set but {what} are missing from the embedding cache; "
+            "encode them with the real model first (drop cache_only)."
+        )
+
+    def encode_images(self, images: Sequence[Image.Image]) -> list[PageEmbedding]:
+        self._missing(f"{len(images)} page(s)")
+
+    def encode_queries(self, texts: Sequence[str]) -> list[torch.Tensor]:
+        self._missing(f"{len(texts)} query embedding(s)")
+
+
 # --------------------------------------------------------------------------------------------------
 # MaxSim scoring
 # --------------------------------------------------------------------------------------------------
