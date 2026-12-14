@@ -1,0 +1,54 @@
+cff-version: 1.2.0
+message: "If you use this code or these results, please cite it as below, and cite the ViDoRe V3 benchmark."
+title: "Do Visual Document Retrievers Know Where the Answer Is?"
+abstract: >-
+  Code and results for a UMass Amherst COMPSCI 682 (Fall 2026) project on ViDoRe V3. It compares text,
+  visual and fused page retrieval, tests whether the similarity heatmaps of late-interaction visual
+  retrievers point at human-annotated evidence boxes, and evaluates zoom-in reranking.
+type: software
+authors:
+  - family-names: Lyu
+    given-names: Linfeng
+  - family-names: Makarovsky
+    given-names: David
+  - family-names: Elangovan
+    given-names: Parthav
+  - family-names: Huang
+    given-names: Junyun
+  - family-names: Su
+    given-names: Yi
+repository-code: "https://github.com/EigenTrace/cs682-vdr-localization"
+keywords:
+  - visual document retrieval
+  - late interaction
+  - ColPali
+  - ColQwen2.5
+  - ViDoRe
+  - localization
+  - reranking
+references:
+  - type: conference-paper
+    title: "ViDoRe V3: A Comprehensive Evaluation of Retrieval Augmented Generation in Complex Real-World Scenarios"
+    authors:
+      - family-names: Loison
+        given-names: Antonio
+      - family-names: Macé
+        given-names: Quentin
+      - family-names: Edy
+        given-names: Antoine
+      - family-names: Xing
+        given-names: Victor
+      - family-names: Balough
+        given-names: Tom
+      - family-names: Moreira
+        given-names: Gabriel de Souza P.
+      - family-names: Liu
+        given-names: Bo
+      - family-names: Faysse
+        given-names: Manuel
+      - family-names: Hudelot
+        given-names: Céline
+      - family-names: Viaud
+        given-names: Gautier
+    collection-title: "Proceedings of the 64th Annual Meeting of the Association for Computational Linguistics"
+    year: 2026

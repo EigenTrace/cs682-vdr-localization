@@ -49,11 +49,13 @@ A100; on a CPU add `--set dtype=bfloat16`). Member A then collects everyone's
 
 ## Setup cells (also in `notebooks/00_colab_quickstart.ipynb`)
 
-**1. A GitHub token, once.** The repo is private, so Colab needs a token to clone:
-GitHub → Settings → Developer settings → **Fine-grained tokens** → Generate. Repository access:
-*Only select repositories* → `cs682-vdr-localization`; Permissions → *Contents: Read and write*.
-In Colab, click the key icon (Secrets) → add `GITHUB_TOKEN` with the token, enable notebook access.
-Never paste a token into a cell or commit it.
+**1. A GitHub token, only to push.** The repository is public, so cloning needs no token. To push
+from Colab: GitHub → Settings → Developer settings → **Fine-grained tokens** → Generate. Repository
+access: *Only select repositories* → `cs682-vdr-localization`; Permissions → *Contents: Read and
+write*. In Colab, click the key icon (Secrets) → add `GITHUB_TOKEN` with the token, enable notebook
+access. Never paste a token into a cell or commit it. (While the repository was private, every
+team notebook cloned with this token; `a-integration`, `c-visual-retrieval` and the BGE-M3
+notebook still do.)
 
 **2. Every session:**
 
@@ -63,14 +65,14 @@ import os
 
 drive.mount("/content/drive")
 os.environ["VDRLOC_HOME"] = "/content/drive/MyDrive/cs682-vdr/workspace"  # shared, persistent
-os.environ["GH_TOKEN"] = userdata.get("GITHUB_TOKEN")
+# Not on the team? Use a folder of your own instead, e.g. /content/drive/MyDrive/vdrloc/workspace
 # Optional: os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
 ```
 
 ```bash
 %%bash
 if [ ! -d /content/repo ]; then
-  git clone -q https://x-access-token:${GH_TOKEN}@github.com/EigenTrace/cs682-vdr-localization.git /content/repo
+  git clone -q https://github.com/EigenTrace/cs682-vdr-localization.git /content/repo
 fi
 cd /content/repo && git pull -q --rebase
 pip install -q -e ".[models]"
