@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "vdrloc"
 version = "0.1.0"
 description = "Do visual document retrievers know where the answer is? Evidence localization and zoom-in reranking on ViDoRe V3 (UMass COMPSCI 682 final project)."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
   "numpy>=1.24",

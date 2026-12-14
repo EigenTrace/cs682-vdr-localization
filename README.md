@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/EigenTrace/cs682-vdr-localization/actions/workflows/ci.yml/badge.svg)](https://github.com/EigenTrace/cs682-vdr-localization/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **Evidence localization, rank fusion and zoom-in reranking on ViDoRe V3.**
 UMass Amherst COMPSCI 682 (Fall 2026) final project by Linfeng Lyu, David Makarovsky, Parthav
@@ -233,6 +234,11 @@ the benchmark:
   year      = {2026}
 }
 ```
+
+## License
+
+The code is released under the [MIT License](LICENSE). ViDoRe V3 itself is not included; it is
+distributed by its authors under its own terms on Hugging Face.
 
 ## Acknowledgments
 
