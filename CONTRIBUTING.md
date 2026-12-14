@@ -1,17 +1,36 @@
 # Contributing
 
-How the five of us change code without stepping on each other. Read this once; keep the
-[README](README.md#how-we-work-with-git) short version handy.
+This repository was built by a five-person team for a course project (see the
+[team table](README.md#team)). The project is finished, but issues and pull requests are welcome:
+a bug report, a reproduction that disagrees with our numbers, or a new retriever run through the
+same evaluation. Outside contributors: fork the repository, follow steps 2–6 below on your fork,
+and open a pull request against `main`. The rest of this page is the workflow the team used.
+
+## The short version
+
+```bash
+git switch main && git pull --rebase          # 1. start from an up-to-date main
+git switch -c b/bm25-baseline                 # 2. one branch per task: <member letter or name>/<topic>
+make check                                    # 3. lint + format check + unit tests, same as CI
+git add -p && git commit -m "feat(retrieval): BM25 baseline over page markdown"   # 4. small commits
+git push -u origin b/bm25-baseline            # 5. open a pull request, request one reviewer
+git fetch origin && git rebase origin/main    # 6. main moved? rebase, re-check, then
+make check && git push --force-with-lease     #    push again
+```
+
+Rules: never push directly to `main`; every pull request needs one approving review and a green CI
+run; never commit data, embeddings, model weights or tokens (`.gitignore` and the pre-commit hooks
+guard against the common cases). The rest of this page explains each step.
 
 ## One-time setup
 
-1. Accept the GitHub invitation to `EigenTrace/cs682-vdr-localization` (check your email).
-2. Tell Git who you are (use the email of your GitHub account):
+1. Tell Git who you are (use the email of your GitHub account, or GitHub's `noreply` address if
+   you would rather not publish your email in the commit history):
    ```bash
    git config --global user.name "Your Name"
    git config --global user.email "you@example.com"
    ```
-3. Clone and install:
+2. Clone and install (the repository is public, so cloning needs no sign-in):
    ```bash
    git clone https://github.com/EigenTrace/cs682-vdr-localization.git
    cd cs682-vdr-localization
@@ -19,9 +38,9 @@ How the five of us change code without stepping on each other. Read this once; k
    make install           # editable install + dev tools + pre-commit hooks
    vdrloc smoke           # must print "Smoke test passed"
    ```
-   Private repo over HTTPS asks for a password: use a **personal access token**, not your GitHub
-   password (GitHub → Settings → Developer settings → Fine-grained tokens → this repo only,
-   *Contents: Read and write*). Or set up SSH and clone `git@github.com:EigenTrace/cs682-vdr-localization.git`.
+   Pushing does need a sign-in. Over HTTPS, use a **personal access token**, not your GitHub
+   password (GitHub → Settings → Developer settings → Fine-grained tokens → this repository only,
+   *Contents: Read and write*), or set up SSH and use `git@github.com:EigenTrace/cs682-vdr-localization.git`.
 
 ## The workflow, step by step
 
@@ -139,12 +158,12 @@ to run it. If you do commit from Colab, see [docs/COLAB.md](docs/COLAB.md#commit
 
 ## Protecting `main` (repo admin, one-time)
 
-GitHub → Settings → Branches → *Add branch ruleset* for `main`: require a pull request with 1
-approval, require the `CI` status check, block force pushes. Private repos need GitHub Pro for
-this, which is free with the GitHub Student Developer Pack. Without it, we follow the rules by
-convention.
+GitHub → Settings → Rules → Rulesets → *New branch ruleset* for `main`: require a pull request
+with 1 approval, require the `CI` status check, block force pushes. Rulesets are free on public
+repositories.
 
 ## Getting help
 
-Stuck for more than 30 minutes? Post in the team chat with the command, the full error, and what
-you tried. For bugs in shared code, open an issue with the *Bug* template.
+Team members: stuck for more than 30 minutes? Post in the team chat with the command, the full
+error, and what you tried. Everyone else: open an issue with the *Bug* template, including the
+command, the full error, and your Python, PyTorch and `colpali-engine` versions.
