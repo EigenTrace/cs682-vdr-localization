@@ -4,6 +4,71 @@ Newest first. When you change the plan, a default, or how a number is computed, 
 date, decision, why, who. This becomes the "Experimental setup" and "Limitations" material for the
 report.
 
+### 2026-12-09 · ColQwen2.5 localization on core: the hottest cell is usually blank background · A (Linfeng)
+
+**Run.** D's ColQwen2.5 run did not arrive, so A ran it on all four core corpora from C's shared
+caches without a GPU (new `--set cache_only=true`: pages and queries come from the cache and no
+model is loaded). Same pairs, metrics and centre/random baselines as the ColSmol run; heatmaps
+`argmax`, `argmax_smooth`, `max`, plus `argmax_words` / `argmax_pads` (below). D's `rq1-report`
+(cherry-picked from `d/rq1-localization-report`, authorship kept) wrote `rq1_by_content_type.csv`
+and the review queue `rq1_failure_review.csv` (not yet annotated). OCR word match exists for
+computer science only (B's run, ColSmol grid: 0.59 pointing).
+
+**Result.** Taken at face value, the ColQwen2.5 heatmap localizes worse than ColSmol's and worse
+than the page centre on every corpus:
+
+| Pointing | C.S. | HR | Pharma. | Fin. (EN) |
+|---|---:|---:|---:|---:|
+| ColQwen2.5 `argmax` | 0.24 | 0.27 | 0.54 | 0.18 |
+| ColQwen2.5 `argmax`, blank cells ignored | 0.52 | 0.61 | 0.75 | 0.52 |
+| Page centre | 0.35 | 0.44 | 0.79 | 0.26 |
+| Page centre, blank cells ignored | 0.35 | 0.47 | 0.80 | 0.34 |
+| Random | 0.19 | 0.28 | 0.57 | 0.17 |
+| Hottest cell is blank (`argmax`) | 76% | 68% | 67% | 80% |
+
+Dice@oracle: `argmax` 0.28 / 0.29 / 0.59 / 0.20, `argmax_smooth` 0.31 / 0.33 / 0.61 / 0.21, centre
+0.31 / 0.40 / 0.70 / 0.24. `spatial_share` is 0.87–0.89 (ColSmol 0.63: its 64 global-view tokens
+take the rest). ColSmol on C.S. for comparison: pointing 0.46, hottest cell blank 42%, 0.52 with
+blank cells ignored.
+
+**All three retrievers.** ColPali and ColSmol were run the same way from C's caches (ColSmol on C.S.
+is B's earlier run). The order of raw pointing is the reverse of retrieval quality (mean nDCG@10
+54.9 / 57.6 / 65.5), and it follows how often the hottest cell is blank:
+
+| `argmax` pointing: as is / blank cells ignored (hottest cell blank) | C.S. | HR | Pharma. | Fin. (EN) |
+|---|---|---|---|---|
+| ColSmol | 0.46 / 0.52 (42%) | 0.43 / 0.58 (46%) | 0.71 / 0.76 (28%) | 0.37 / 0.53 (51%) |
+| ColPali | 0.34 / 0.46 (57%) | 0.36 / 0.55 (52%) | 0.55 / 0.73 (62%) | 0.22 / 0.52 (70%) |
+| ColQwen2.5 | 0.24 / 0.52 (76%) | 0.27 / 0.61 (68%) | 0.54 / 0.75 (67%) | 0.18 / 0.52 (80%) |
+
+With blank cells ignored the three are within 0.06 of each other on every corpus. The `max` map
+(ColPali's usual "similarity map") is worst for ColPali: pointing 0.03–0.20, hottest cell blank
+83–94%. Three models are too few to call this a trend; it is an observation worth one sentence in
+the report. Figure: `figures/rq1_models_pointing.png`.
+
+**Why: blank "catch-all" cells.** In 67–80% of pairs the hottest cell is blank background (more
+than 90% of its pixels brighter than grey level 245; `scripts/rq1_blank_cells.py`), and a median
+of 6–7 query tokens take their best match on that one cell. When the hottest cell has content,
+pointing is 0.53 on C.S. With blank cells masked (decided from the page image alone, no labels),
+ColQwen2.5 beats the masked centre on C.S., HR and finance but not on pharmaceuticals, whose
+evidence covers most of each slide. The cells' text still carries the signal; the raw peak does not.
+This resembles the background "register" tokens reported for vision transformers (Darcet et al.,
+ICLR 2024); we did not test that link. Example: `figures/rq1_blank_peak_example.png` (q0, page 157).
+
+**Caveat.** The blank-cell analysis was designed after seeing the C.S. numbers and then applied
+unchanged to all corpora; the threshold (245 / 90%) was not tuned. It is an explanation, not a
+tuned method.
+
+**Whole-question tokens do not localize better.** colpali-engine appends 10 augmentation tokens to
+every query; with left-to-right attention only they have seen the whole question (checked: for all
+1,206 core questions the last 10 cached vectors are these tokens). Raw pointing with only them:
+0.22 / 0.25 / 0.52 / 0.16, below the question's own tokens (0.31 / 0.35 / 0.57 / 0.22), because
+they land on blank cells even more often. With blank cells masked the two are within 0.03.
+
+**Link to RQ3.** The zoom-in crop is centred on the peak of `argmax_smooth`, which is blank in
+76 / 68 / 67 / 79% of relevant pairs. That is consistent with heatmap crops doing no better than
+random crops. Measured on relevant pages, not on the top-5 pages the reranker actually cropped.
+
 ### 2026-12-01 · Core retrieval results integrated (RQ2) · A (Linfeng)
 
 **Sources.** C's per-query results come from `cs682-vdr/workspace/member_c_core_results_rtx5070_bf16.zip`;

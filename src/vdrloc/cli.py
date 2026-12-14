@@ -551,6 +551,15 @@ def cmd_table(args) -> None:
     print("wrote " + ", ".join(str(p) for p in paths.values()))
 
 
+def cmd_rq1_report(args) -> None:
+    from vdrloc.viz.rq1 import write_report
+
+    for path in write_report(
+        args.corpora, args.systems, Path(args.out), review_limit=args.review_limit
+    ):
+        print(f"wrote {path}")
+
+
 def cmd_smoke(args) -> None:
     """Run every pipeline stage on the synthetic corpus with the fake encoder and check the results."""
     from vdrloc.data.synthetic import make_synthetic_corpus
@@ -772,6 +781,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--name", default="main_table", help="file name stem for .md / .tex / .csv")
     s.add_argument("--raw", action="store_true", help="print 0.771 instead of 77.1")
     s.set_defaults(func=cmd_table)
+
+    s = sub.add_parser(
+        "rq1-report", help="plot saved localization results and queue misses for review"
+    )
+    corpora(s)
+    s.add_argument("--systems", nargs="+", required=True, help="saved retriever system names")
+    s.add_argument("--out", default="results/summary")
+    s.add_argument("--review-limit", type=int, default=100)
+    s.set_defaults(func=cmd_rq1_report)
 
     s = sub.add_parser("smoke", help="offline end-to-end check on a synthetic corpus")
     s.add_argument("--workspace", help="keep outputs here instead of a temp folder")

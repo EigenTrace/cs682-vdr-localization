@@ -25,6 +25,7 @@ from vdrloc.localization.metrics import (
     zone_scores,
 )
 from vdrloc.retrieval.late_interaction import PageEmbedding
+from vdrloc.viz.rq1 import write_report
 
 
 # ---- attribution --------------------------------------------------------------------------------
@@ -152,3 +153,59 @@ def test_word_match_lights_up_the_matching_word():
     )
     assert peak_cell(heat) == (6, 6)
     assert float(heat[0, 0]) > 0
+
+
+def test_rq1_report_uses_saved_outputs(tmp_path):
+    import csv
+    import json
+
+    folder = tmp_path / "results" / "computer_science" / "colsmol"
+    folder.mkdir(parents=True)
+    summary = {
+        "argmax": {
+            "all": {"n": 2},
+            "by_content_type": {
+                "Text": {"n": 2, "dice@oracle": 0.4, "pointing": 0.5, "spatial_share": 0.7}
+            },
+        }
+    }
+    (folder / "localization_summary.json").write_text(json.dumps(summary))
+    misses = [
+        {
+            "query_id": 2,
+            "corpus_id": 8,
+            "content_types": ["Text"],
+            "pointing": False,
+            "dice@oracle": 0.2,
+            "spatial_share": 0.7,
+        },
+        {
+            "query_id": 1,
+            "corpus_id": 7,
+            "content_types": ["Text"],
+            "pointing": True,
+            "dice@oracle": 0.1,
+        },
+    ]
+    (folder / "localization_argmax.jsonl").write_text("\n".join(json.dumps(row) for row in misses))
+    table, figure, review = write_report(["dev"], ["colsmol"], tmp_path / "out", tmp_path)
+    with table.open() as handle:
+        assert list(csv.DictReader(handle))[0]["dice@oracle"] == "0.4"
+    with review.open() as handle:
+        assert [row["query_id"] for row in csv.DictReader(handle)] == ["2"]
+    assert figure.stat().st_size > 0
+
+
+def test_word_and_pad_maps_split_the_argmax_credit():
+    q, page = _page_with_target_cell()
+    g = torch.Generator().manual_seed(1)
+    extra = torch.nn.functional.normalize(torch.randn(11, q.shape[1], generator=g), dim=1)
+    query = torch.cat([q, extra])  # 2 "word" tokens + 10 "pad" tokens
+    full = patch_attribution(query, page, "argmax")
+    words = patch_attribution(query, page, "argmax_words")
+    pads = patch_attribution(query, page, "argmax_pads")
+    assert words.score + pads.score == pytest.approx(full.score, abs=1e-5)
+    # the tie-break term is added to each map once, so compare the credited cells only
+    assert torch.allclose(words.heatmap + pads.heatmap, full.heatmap, atol=1e-3)
+    with pytest.raises(ValueError):
+        patch_attribution(q, page, "argmax_pads")  # a 1-token query has no 10 pads

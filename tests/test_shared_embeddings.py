@@ -32,3 +32,19 @@ def test_embeddings_can_live_outside_the_workspace(tmp_path, monkeypatch, corpus
     run_localization(corpus, FAKE)
     assert _snapshot(shared) == before, "reading a complete cache must not write to it"
     assert again["ndcg@10"] == first["ndcg@10"]
+
+
+def test_cache_only_runs_from_the_cache_without_a_model(corpus):
+    import pytest
+
+    from vdrloc.retrieval.factory import build_retriever
+
+    run_retrieval(corpus, FAKE, k=5)  # someone with the model fills the cache
+    cache_only = {"name": "fake", "type": "late_interaction", "family": "fake", "cache_only": True}
+    a = run_localization(corpus, FAKE, methods=["argmax"], baselines=[], max_pairs=5)
+    b = run_localization(corpus, cache_only, methods=["argmax"], baselines=[], max_pairs=5)
+    assert a["argmax"]["all"] == b["argmax"]["all"]
+
+    retriever = build_retriever(cache_only, "another_corpus")  # empty cache: nothing to read
+    with pytest.raises(RuntimeError, match="cache_only"):
+        retriever.encoder.encode_queries(["anything"])
