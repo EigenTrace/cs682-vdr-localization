@@ -18,6 +18,7 @@ authors:
   - family-names: Su
     given-names: Yi
 repository-code: "https://github.com/EigenTrace/cs682-vdr-localization"
+license: MIT
 keywords:
   - visual document retrieval
   - late interaction
